@@ -414,10 +414,10 @@ export function bindPhotoEditor(editor: HTMLElement) {
       output.width = width;
       output.height = height;
       draw(output, photo, snapshot, snapshot.selection, true);
-      const blob = await new Promise<Blob | null>(resolve => output.toBlob(resolve, "image/jpeg", .86));
+      const blob = await new Promise<Blob | null>(resolve => output.toBlob(resolve, "image/webp", 0.8));
       if (!blob || blob.size > maxPhotoBytes) throw new Error();
       if (revision !== current || opening !== session || !dialog.open) return;
-      edited = new File([blob], original.name.replace(/\.[^.]+$/, "") + "-edit.jpg", { type: "image/jpeg" });
+      edited = new File([blob], original.name.replace(/\.[^.]+$/, "") + "-edit.webp", { type: "image/webp" });
       saved = snapshot;
       input.dispatchEvent(new CustomEvent("photo-edited", { detail: edited }));
       dialog.close();
