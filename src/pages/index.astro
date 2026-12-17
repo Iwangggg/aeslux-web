@@ -8,8 +8,8 @@ import { storeContent } from "../lib/landing";
 import { heroPhotoUrl } from "../lib/hero-photo";
 
 const contact = await getContact();
-const landing = storeContent("beranda");
-const heroImage = heroPhotoUrl() || landing.imageUrl;
+const landing = await storeContent("beranda");
+const heroImage = (await heroPhotoUrl()) || landing.imageUrl;
 import { adminTranslator } from "../lib/admin-language";
 const t = adminTranslator(Astro.locals.adminLanguage);
 ---

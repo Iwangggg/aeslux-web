@@ -1,12 +1,12 @@
 // @ts-check
-import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import node from "@astrojs/node";
-import { defineConfig, sessionDrivers } from "astro/config";
+import { defineConfig } from "astro/config";
 
 import { adminSessionTtlSeconds } from "./src/lib/session-config.ts";
 
 const site = process.env.AESLUX_SITE_URL ? new URL(process.env.AESLUX_SITE_URL) : undefined;
-const dataDirectory = process.env.AESLUX_DATA_DIR;
+const projectFile = (path) => fileURLToPath(new URL(path, import.meta.url));
 
 export default defineConfig({
   output: "server",
@@ -20,7 +20,7 @@ export default defineConfig({
     ],
   },
   session: {
-    ...(dataDirectory ? { driver: sessionDrivers.fsLite({ base: resolve(dataDirectory, "sessions") }) } : {}),
+    driver: { entrypoint: projectFile("./src/lib/mariadb-session.ts") },
     ttl: adminSessionTtlSeconds,
     cookie: { secure: site?.protocol === "https:" },
   },

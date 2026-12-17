@@ -1,10 +1,9 @@
 import type { APIRoute } from "astro";
 import { saveDestination, saveNoticeFor } from "../../../lib/save-navigation";
 import { ProductError, writeProduct } from "../../../lib/products";
-import { inDemoDatabase } from "#aeslux-database";
 
 export const POST: APIRoute = async ({ request, session, url }) => {
-  if (!inDemoDatabase() && !(await session?.get("admin"))) return Response.json({ error: "Silakan masuk kembali sebagai admin." }, { status: 401 });
+  if (!(await session?.get("admin"))) return Response.json({ error: "Silakan masuk kembali sebagai admin." }, { status: 401 });
   try {
     const form = await request.formData();
     const result = await writeProduct(form);

@@ -1,108 +1,94 @@
-import { AsyncLocalStorage } from "node:async_hooks";
-import { mkdirSync } from "node:fs";
-import { resolve } from "node:path";
-import { DatabaseSync } from "node:sqlite";
-import { readFile } from "node:fs/promises";
-import { createAccountIndexes, createTables, seedCatalog, type CatalogDatabase } from "./catalog-database";
-import { defaultMinStock, maxStock } from "./stock";
+import mysql, { type Pool, type PoolConnection, type ResultSetHeader, type RowDataPacket } from "mysql2/promise";
+import { createTables, seedCatalog, type Binding, type CatalogDatabase, type Row } from "./catalog-database";
 
-export const dataDirectory = resolve(process.env.AESLUX_DATA_DIR || ".aeslux");
-let connection: DatabaseSync | undefined;
-const demoScope = new AsyncLocalStorage<DatabaseSync>();
-const demoDatabases = new Map<string, { db: DatabaseSync; usedAt: number }>();
-const demoIdleTime = 8 * 60 * 60 * 1000;
-const maxDemoSessions = 24;
-
-function openDatabase(path: string) {
-  const db = new DatabaseSync(path);
-  if (path === ":memory:") db.exec("PRAGMA max_page_count = 4096");
-  db.exec("PRAGMA busy_timeout = 4000");
-  db.exec("PRAGMA journal_mode = WAL");
-  createTables(db);
-
-  db.exec("BEGIN IMMEDIATE");
-  try {
-    const productColumns = db.prepare("PRAGMA table_info(products)").all();
-    if (!productColumns.some((column) => column.name === "min_stock")) {
-      db.exec(`ALTER TABLE products ADD COLUMN min_stock INTEGER NOT NULL DEFAULT ${defaultMinStock} CHECK (min_stock BETWEEN 0 AND ${maxStock})`);
-    }
-    const accountColumns = db.prepare("PRAGMA table_info(admin_accounts)").all();
-    if (!accountColumns.some((column) => column.name === "email")) {
-      db.exec("ALTER TABLE admin_accounts ADD COLUMN email TEXT COLLATE NOCASE");
-    }
-    if (!accountColumns.some((column) => column.name === "google_sub")) {
-      db.exec("ALTER TABLE admin_accounts ADD COLUMN google_sub TEXT");
-    }
-    createAccountIndexes(db);
-    seedCatalog(db);
-    db.exec("COMMIT");
-  } catch (error) {
-    db.exec("ROLLBACK");
-    db.close();
-    throw error;
-  }
-
-  return db;
+try {
+  process.loadEnvFile?.();
+} catch {
+  // Ignore when .env is absent and variables are supplied by the host environment.
 }
 
-export function database() {
-  const demo = demoScope.getStore();
-  if (demo) return demo;
-  if (!connection) {
-    mkdirSync(dataDirectory, { recursive: true, mode: 0o700 });
-    connection = openDatabase(resolve(dataDirectory, "aeslux.sqlite"));
+let pool: Pool | undefined;
+let initialized: Promise<void> | undefined;
+
+function getPool() {
+  if (!pool) {
+    pool = mysql.createPool({
+      host: process.env.DB_HOST || "127.0.0.1",
+      port: Number(process.env.DB_PORT || 3306),
+      user: process.env.DB_USER || "root",
+      password: process.env.DB_PASSWORD || "",
+      database: process.env.DB_NAME || "aesluxindodb",
+      waitForConnections: true,
+      connectionLimit: 10,
+      namedPlaceholders: false,
+      charset: "utf8mb4",
+    });
   }
-  return connection;
+  return pool;
 }
 
-export function catalogTransaction<T>(callback: (db: CatalogDatabase) => T): T {
-  const db = database();
-  db.exec("BEGIN IMMEDIATE");
+function wrapRunner(runner: Pool | PoolConnection): CatalogDatabase {
+  return {
+    async query<T extends Row = Row>(sql: string, params: Binding[] = []): Promise<T[]> {
+      const [rows] = await runner.query<RowDataPacket[]>(sql, params);
+      return rows as unknown as T[];
+    },
+    async get<T extends Row = Row>(sql: string, params: Binding[] = []): Promise<T | undefined> {
+      const [rows] = await runner.query<RowDataPacket[]>(sql, params);
+      return rows[0] as unknown as T | undefined;
+    },
+    async exec(sql: string, params: Binding[] = []): Promise<{ changes: number; insertId: number }> {
+      const [result] = await runner.query<ResultSetHeader>(sql, params);
+      return { changes: result.affectedRows ?? 0, insertId: Number(result.insertId ?? 0) };
+    },
+  };
+}
+
+async function ensureInitialized() {
+  if (!initialized) {
+    initialized = (async () => {
+      const db = wrapRunner(getPool());
+      await createTables(db);
+      await seedCatalog(db);
+    })().catch((error) => {
+      initialized = undefined;
+      throw error;
+    });
+  }
+  await initialized;
+}
+
+export async function database(): Promise<CatalogDatabase> {
+  await ensureInitialized();
+  return wrapRunner(getPool());
+}
+
+export async function catalogTransaction<T>(callback: (db: CatalogDatabase) => Promise<T>): Promise<T> {
+  await ensureInitialized();
+  const connection = await getPool().getConnection();
   try {
-    const result = callback(db);
-    db.exec("COMMIT");
+    await connection.beginTransaction();
+    const result = await callback(wrapRunner(connection));
+    await connection.commit();
     return result;
   } catch (error) {
-    db.exec("ROLLBACK");
+    await connection.rollback();
     throw error;
+  } finally {
+    connection.release();
   }
 }
 
-export function inDemoDatabase() {
-  return Boolean(demoScope.getStore());
+export async function getSetting(key: string): Promise<string | undefined> {
+  const db = await database();
+  const row = await db.get<{ value: string }>("SELECT value FROM settings WHERE `key` = ?", [key]);
+  return typeof row?.value === "string" ? row.value : undefined;
 }
 
-export function withDemoDatabase(id: string, next: () => Promise<Response>) {
-  const now = Date.now();
-  let demo = demoDatabases.get(id);
-  if (!demo) {
-    for (const [key, entry] of demoDatabases) {
-      if (now - entry.usedAt < demoIdleTime) continue;
-      entry.db.close();
-      demoDatabases.delete(key);
-    }
-    if (demoDatabases.size >= maxDemoSessions) {
-      return new Response("Ruang demo sementara penuh. Silakan coba lagi nanti.", { status: 503 });
-    }
-    demo = { db: openDatabase(":memory:"), usedAt: now };
-    demoDatabases.set(id, demo);
-  }
-  demo.usedAt = now;
-  return demoScope.run(demo.db, next);
-}
-
-export function getSetting(key: string) {
-  return database().prepare("SELECT value FROM settings WHERE key = ?").get(key)?.value as string | undefined;
-}
-
-export function setSetting(key: string, value: string) {
-  database().prepare("INSERT INTO settings VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(key, value);
-}
-
-export async function getLegacyContact() {
-  try {
-    return await readFile(resolve(dataDirectory, "contact.json"), "utf8");
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
-  }
+export async function setSetting(key: string, value: string): Promise<void> {
+  const db = await database();
+  await db.exec(
+    "INSERT INTO settings (`key`, value) VALUES (?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value)",
+    [key, value],
+  );
 }

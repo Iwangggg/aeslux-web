@@ -8,7 +8,7 @@ import { getContact, whatsappAdmins, whatsappHref } from "../lib/site-contact";
 
 const t = adminTranslator(Astro.locals.adminLanguage);
 const contact = await getContact();
-const info = storeContent("kontak");
+const info = await storeContent("kontak");
 const storeAddress = info.legalAddress || contact.address;
 const complaintAddress = info.complaintAddress || storeAddress;
 const addressKey = (address: string) => address.trim().replace(/\s+/g, " ").toLowerCase();

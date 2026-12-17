@@ -319,5 +319,10 @@ const presets = [
 
 <script>
   import { bindPhotoEditor } from "../lib/photo-editor";
-  document.querySelectorAll<HTMLElement>("[data-photo-editor]").forEach(bindPhotoEditor);
+  import { bindAutoWebPUpload } from "../lib/webp-upload";
+  document.querySelectorAll<HTMLElement>("[data-photo-editor]").forEach((editor) => {
+    const inputId = editor.dataset.photoEditor;
+    if (inputId) bindAutoWebPUpload(document.getElementById(inputId) as HTMLInputElement | null);
+    bindPhotoEditor(editor);
+  });
 </script>

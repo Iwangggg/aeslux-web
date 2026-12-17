@@ -6,8 +6,8 @@ import { listProducts } from "../lib/products";
 import { stockStatus } from "../lib/stock";
 
 const t = adminTranslator(Astro.locals.adminLanguage);
-const orders = incomingOrders();
-const stock = listProducts(true).filter((product) => stockStatus(product) !== "safe");
+const orders = await incomingOrders();
+const stock = (await listProducts(true)).filter((product) => stockStatus(product) !== "safe");
 const count = orders.count + stock.length;
 ---
 <div data-admin-bell data-orders={orders.count} data-critical={stock.length} data-checked-at={orders.checkedAt}>

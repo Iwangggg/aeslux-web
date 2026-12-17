@@ -19,7 +19,7 @@ export const GET: APIRoute = async ({ session, url, locals }) => {
   const t = adminTranslator(locals.adminLanguage);
   const date = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Jakarta" }).format(new Date());
   const columns = ["Kode", "Nama Barang", "Kategori", "Harga", "Stok (unit)", "Minimum Restock (unit)", "Status"];
-  const products = listProducts();
+  const products = await listProducts();
   const rows = products.map((product): StockExportRow => [
     product.id, product.name, product.category, product.price,
     product.stock, product.minStock, stockLabels[stockStatus(product)],
@@ -27,14 +27,14 @@ export const GET: APIRoute = async ({ session, url, locals }) => {
   const filename = `Aesluxindo-Rekap-Stok-${date}`;
   const format = url.searchParams.get("format");
   if (format === "xlsx" || format === "pdf") {
-    const { orders, items } = ordersForExport();
-    const available = new Map(listProducts(true).map((product) => [product.id, product.stock]));
+    const { orders, items } = await ordersForExport();
+    const available = new Map((await listProducts(true)).map((product) => [product.id, product.stock]));
     const held = new Map(products.map((product) => [product.id, product.stock - (available.get(product.id) ?? product.stock)]));
     const stockHeaders = [...columns.slice(0, 4), "Stok fisik", "Ditahan", "Stok tersedia", ...columns.slice(5)];
     const formatDate = (date: string | null) => date ? orderDate(date, locals.adminLanguage) : "";
-    const db = database();
-    const moves = db.prepare("SELECT * FROM stock_movements ORDER BY id DESC").all();
-    const reviews = db.prepare("SELECT date, name, company, rating, message FROM feedback ORDER BY date DESC, id DESC").all();
+    const db = await database();
+    const moves = await db.query("SELECT * FROM stock_movements ORDER BY id DESC");
+    const reviews = await db.query("SELECT date, name, company, rating, message FROM feedback ORDER BY date DESC, id DESC");
     const sheets: ExportSheet[] = [
       {
         name: "Pesanan", table: "TabelPesanan", columns: ["Nomor", "Pembeli atau referensi", "Kanal", "Status", "Unit", "Bukti bayar", "Tercatat", "Dibayar", "Dikirim", "Diterima", "Dibatalkan", "Resi"],

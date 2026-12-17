@@ -25,7 +25,7 @@ export const GET: APIRoute = async ({ site, url, session, redirect }) => {
     if (!profile?.sub || profile.nonce !== login.nonce) return retry();
     if (!profile.email || !profile.email_verified) return retry("google-email");
     const googleOwnsEmail = profile.email.toLowerCase().endsWith("@gmail.com") || Boolean(profile.hd);
-    const admin = linkGoogleAdmin(profile.sub, profile.email, googleOwnsEmail);
+    const admin = await linkGoogleAdmin(profile.sub, profile.email, googleOwnsEmail);
     if (!admin) return retry("google-email");
 
     await session.regenerate();

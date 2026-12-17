@@ -1,8 +1,7 @@
 import { catalogTransaction, database } from "#aeslux-database";
 import { findOrder } from "./orders";
-import { imageMime, ProductError } from "./products";
-
 import { maxPhotoBytes } from "./photo-limits";
+import { imageMime, ProductError } from "./products";
 
 export async function saveOrderProof(id: string, file: FormDataEntryValue | null) {
   if (!(file instanceof File) || !file.size) throw new ProductError("Pilih gambar bukti pembayaran.");
@@ -10,17 +9,19 @@ export async function saveOrderProof(id: string, file: FormDataEntryValue | null
   const bytes = Buffer.from(await file.arrayBuffer());
   const mime = imageMime(bytes);
   if (!mime) throw new ProductError("Pilih gambar JPG, PNG, atau WebP.");
-  catalogTransaction((db) => {
-    const order = findOrder(id, db);
+  await catalogTransaction(async (db) => {
+    const order = await findOrder(id, db);
     if (!order) throw new ProductError("Pesanan tidak ditemukan.", 404);
     if (order.status === "cancelled" || order.received_at) throw new ProductError("Pesanan sudah selesai atau dibatalkan.", 409);
-    db.prepare(`INSERT INTO order_proofs VALUES (?, ?, ?, ?)
-      ON CONFLICT(order_id) DO UPDATE SET bytes = excluded.bytes, mime = excluded.mime, saved_at = excluded.saved_at`)
-      .run(id, bytes, mime, new Date().toISOString());
+    await db.exec(
+      `INSERT INTO order_proofs (order_id, bytes, mime, saved_at) VALUES (?, ?, ?, ?)
+       ON DUPLICATE KEY UPDATE bytes = VALUES(bytes), mime = VALUES(mime), saved_at = VALUES(saved_at)`,
+      [id, bytes, mime, new Date().toISOString()],
+    );
   });
 }
 
-export function getOrderProof(id: string) {
-  return database().prepare("SELECT bytes, mime FROM order_proofs WHERE order_id = ?").get(id) as
-    { bytes: Uint8Array; mime: string } | undefined;
+export async function getOrderProof(id: string) {
+  const db = await database();
+  return await db.get<{ bytes: Uint8Array; mime: string }>("SELECT bytes, mime FROM order_proofs WHERE order_id = ?", [id]);
 }

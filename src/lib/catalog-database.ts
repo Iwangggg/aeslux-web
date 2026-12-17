@@ -1,137 +1,16 @@
 import { defaultProducts } from "../data/default-products";
 import { defaultMinStock, maxStock } from "./stock";
 
-type Binding = string | number | null | Uint8Array;
-type Row = Record<string, unknown>;
+export type Binding = string | number | null | Uint8Array | Buffer;
+export type Row = Record<string, unknown>;
 
 export interface CatalogDatabase {
-  exec(sql: string): void;
-  prepare(sql: string): {
-    all(...args: Binding[]): Row[];
-    get(...args: Binding[]): Row | undefined;
-    run(...args: Binding[]): { changes: number | bigint };
-  };
+  query<T extends Row = Row>(sql: string, params?: Binding[]): Promise<T[]>;
+  get<T extends Row = Row>(sql: string, params?: Binding[]): Promise<T | undefined>;
+  exec(sql: string, params?: Binding[]): Promise<{ changes: number; insertId: number }>;
 }
 
-export function createTables(db: CatalogDatabase) {
-  db.exec(`
-    CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
-    CREATE TABLE IF NOT EXISTS hero_photo_chunks (
-      part INTEGER PRIMARY KEY,
-      mime TEXT NOT NULL,
-      bytes BLOB NOT NULL
-    );
-    CREATE TABLE IF NOT EXISTS admin_accounts (
-      username TEXT NOT NULL PRIMARY KEY COLLATE NOCASE,
-      password_hash TEXT NOT NULL,
-      invite_hash TEXT NOT NULL UNIQUE,
-      email TEXT COLLATE NOCASE,
-      google_sub TEXT
-    );
-    CREATE TABLE IF NOT EXISTS admin_avatars (
-      account_id TEXT NOT NULL PRIMARY KEY REFERENCES admin_accounts(invite_hash) ON DELETE CASCADE,
-      mime TEXT NOT NULL,
-      bytes BLOB NOT NULL
-    );
-    CREATE TABLE IF NOT EXISTS products (
-      position INTEGER PRIMARY KEY,
-      id TEXT COLLATE NOCASE UNIQUE NOT NULL,
-      name TEXT NOT NULL,
-      category TEXT NOT NULL,
-      price TEXT NOT NULL,
-      stock INTEGER NOT NULL CHECK (stock BETWEEN 0 AND ${maxStock}),
-      min_stock INTEGER NOT NULL DEFAULT ${defaultMinStock} CHECK (min_stock BETWEEN 0 AND ${maxStock}),
-      description TEXT NOT NULL,
-      image_url TEXT NOT NULL DEFAULT '',
-      image_bytes BLOB,
-      image_type TEXT,
-      revision INTEGER NOT NULL DEFAULT 1
-    );
-    CREATE TABLE IF NOT EXISTS featured_products (
-      slot INTEGER PRIMARY KEY CHECK (slot BETWEEN 1 AND 3),
-      product_position INTEGER NOT NULL UNIQUE REFERENCES products(position) ON DELETE CASCADE
-    );
-    CREATE TABLE IF NOT EXISTS feedback (
-      id INTEGER PRIMARY KEY,
-      name TEXT NOT NULL,
-      company TEXT NOT NULL,
-      message TEXT NOT NULL,
-      rating INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 5),
-      date TEXT NOT NULL,
-      UNIQUE (name, company, message, rating, date)
-    );
-    CREATE TABLE IF NOT EXISTS orders (
-      id TEXT PRIMARY KEY,
-      reference TEXT NOT NULL,
-      channel TEXT NOT NULL,
-      status TEXT NOT NULL CHECK (status IN ('pending', 'paid', 'shipped', 'cancelled')),
-      created_at TEXT NOT NULL,
-      paid_at TEXT,
-      shipped_at TEXT,
-      cancelled_at TEXT,
-      tracking TEXT NOT NULL DEFAULT ''
-    );
-    CREATE TABLE IF NOT EXISTS order_fulfillment (
-      order_id TEXT PRIMARY KEY REFERENCES orders(id),
-      method TEXT NOT NULL CHECK (method IN ('shipping', 'pickup'))
-    );
-    CREATE TABLE IF NOT EXISTS order_items (
-      order_id TEXT NOT NULL REFERENCES orders(id),
-      product_position INTEGER NOT NULL,
-      product_code TEXT NOT NULL,
-      product_name TEXT NOT NULL,
-      quantity INTEGER NOT NULL CHECK (quantity BETWEEN 1 AND ${maxStock}),
-      PRIMARY KEY (order_id, product_position)
-    );
-    CREATE INDEX IF NOT EXISTS orders_by_status ON orders(status, created_at DESC, id DESC);
-    CREATE INDEX IF NOT EXISTS order_items_by_product ON order_items(product_position);
-    CREATE TABLE IF NOT EXISTS order_reservations (
-      order_id TEXT PRIMARY KEY REFERENCES orders(id), until_ms INTEGER NOT NULL, client_key TEXT NOT NULL
-    );
-    CREATE INDEX IF NOT EXISTS order_reservations_by_client ON order_reservations(client_key, until_ms);
-    CREATE TABLE IF NOT EXISTS order_deliveries (
-      order_id TEXT PRIMARY KEY REFERENCES orders(id), received_at TEXT NOT NULL
-    );
-    CREATE TABLE IF NOT EXISTS order_proofs (
-      order_id TEXT PRIMARY KEY REFERENCES orders(id), bytes BLOB NOT NULL, mime TEXT NOT NULL, saved_at TEXT NOT NULL
-    );
-    CREATE TRIGGER IF NOT EXISTS protect_orders_in_transit
-      BEFORE DELETE ON products
-      WHEN EXISTS (
-        SELECT 1 FROM order_items i JOIN orders o ON o.id = i.order_id
-        LEFT JOIN order_deliveries d ON d.order_id = o.id
-        WHERE i.product_position = OLD.position AND o.status = 'shipped' AND d.order_id IS NULL
-      )
-    BEGIN
-      SELECT RAISE(ABORT, 'active_order_product');
-    END;
-    CREATE TRIGGER IF NOT EXISTS protect_paid_orders
-      BEFORE DELETE ON products
-      WHEN EXISTS (
-        SELECT 1 FROM order_items i JOIN orders o ON o.id = i.order_id
-        LEFT JOIN order_deliveries d ON d.order_id = o.id
-        WHERE i.product_position = OLD.position AND o.status = 'paid' AND d.order_id IS NULL
-      )
-    BEGIN
-      SELECT RAISE(ABORT, 'active_order_product');
-    END;
-    CREATE TABLE IF NOT EXISTS stock_movements (
-      id INTEGER PRIMARY KEY, product_code TEXT NOT NULL, product_name TEXT NOT NULL,
-      previous_stock INTEGER NOT NULL, new_stock INTEGER NOT NULL, happened_at TEXT NOT NULL
-    );
-    CREATE TRIGGER IF NOT EXISTS capture_stock_movement
-      AFTER UPDATE OF stock ON products WHEN OLD.stock <> NEW.stock
-    BEGIN
-      INSERT INTO stock_movements(product_code, product_name, previous_stock, new_stock, happened_at)
-      VALUES (NEW.id, NEW.name, OLD.stock, NEW.stock, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'));
-    END;
-    CREATE TRIGGER IF NOT EXISTS protect_reserved_stock
-      BEFORE UPDATE OF stock ON products WHEN NEW.stock < (${reservedStockSql("OLD.position", "unixepoch() * 1000")})
-    BEGIN
-      SELECT RAISE(ABORT, 'reserved_stock');
-    END;
-  `);
-}
+export const nowMsSql = "UNIX_TIMESTAMP() * 1000";
 
 export function reservedStockSql(position: string, now: string) {
   return `SELECT COALESCE(SUM(i.quantity), 0) FROM order_items i
@@ -139,18 +18,188 @@ export function reservedStockSql(position: string, now: string) {
     WHERE i.product_position = ${position} AND o.status = 'pending' AND r.until_ms > ${now}`;
 }
 
-export function seedCatalog(db: CatalogDatabase) {
-  if (db.prepare("SELECT 1 FROM settings WHERE key = 'catalog_initialized'").get()) return;
-  const insert = db.prepare("INSERT INTO products (id, name, category, price, stock, description, image_url) VALUES (?, ?, ?, ?, ?, ?, ?)");
-  for (const product of [...defaultProducts].reverse()) {
-    insert.run(product.id, product.name, product.category, product.price, product.stock, product.description, product.image);
-  }
-  db.prepare("INSERT INTO settings VALUES ('catalog_initialized', '1')").run();
+export async function createTables(db: CatalogDatabase) {
+  await db.exec(`CREATE TABLE IF NOT EXISTS settings (
+    \`key\` VARCHAR(191) NOT NULL PRIMARY KEY,
+    value LONGTEXT NOT NULL
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
+
+  await db.exec(`CREATE TABLE IF NOT EXISTS hero_photo_chunks (
+    part INT NOT NULL PRIMARY KEY,
+    mime VARCHAR(64) NOT NULL,
+    bytes LONGBLOB NOT NULL
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
+
+  await db.exec(`CREATE TABLE IF NOT EXISTS admin_accounts (
+    username VARCHAR(40) NOT NULL PRIMARY KEY,
+    password_hash VARCHAR(255) NOT NULL,
+    invite_hash CHAR(64) NOT NULL,
+    email VARCHAR(254) NULL,
+    google_sub VARCHAR(255) NULL,
+    UNIQUE KEY uq_admin_invite_hash (invite_hash),
+    UNIQUE KEY admin_email (email),
+    UNIQUE KEY admin_google_sub (google_sub)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
+
+  await db.exec(`CREATE TABLE IF NOT EXISTS admin_avatars (
+    account_id CHAR(64) NOT NULL PRIMARY KEY,
+    mime VARCHAR(64) NOT NULL,
+    bytes LONGBLOB NOT NULL,
+    CONSTRAINT fk_admin_avatars_account FOREIGN KEY (account_id) REFERENCES admin_accounts(invite_hash) ON DELETE CASCADE
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
+
+  await db.exec(`CREATE TABLE IF NOT EXISTS products (
+    position BIGINT AUTO_INCREMENT PRIMARY KEY,
+    id VARCHAR(128) NOT NULL,
+    name VARCHAR(255) NOT NULL,
+    category VARCHAR(255) NOT NULL,
+    price VARCHAR(64) NOT NULL,
+    stock INT NOT NULL CHECK (stock BETWEEN 0 AND ${maxStock}),
+    min_stock INT NOT NULL DEFAULT ${defaultMinStock} CHECK (min_stock BETWEEN 0 AND ${maxStock}),
+    description TEXT NOT NULL,
+    image_url VARCHAR(1024) NOT NULL DEFAULT '',
+    image_bytes MEDIUMBLOB NULL,
+    image_type VARCHAR(64) NULL,
+    revision INT NOT NULL DEFAULT 1,
+    UNIQUE KEY uq_products_id (id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
+
+  await db.exec(`CREATE TABLE IF NOT EXISTS featured_products (
+    slot TINYINT NOT NULL PRIMARY KEY CHECK (slot BETWEEN 1 AND 3),
+    product_position BIGINT NOT NULL,
+    UNIQUE KEY uq_featured_product_pos (product_position),
+    CONSTRAINT fk_featured_product FOREIGN KEY (product_position) REFERENCES products(position) ON DELETE CASCADE
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
+
+  await db.exec(`CREATE TABLE IF NOT EXISTS feedback (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(255) NOT NULL,
+    company VARCHAR(255) NOT NULL,
+    message TEXT NOT NULL,
+    rating TINYINT NOT NULL CHECK (rating BETWEEN 1 AND 5),
+    date VARCHAR(32) NOT NULL,
+    UNIQUE KEY uq_feedback (name, company, message(255), rating, date)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
+
+  await db.exec(`CREATE TABLE IF NOT EXISTS orders (
+    id VARCHAR(64) NOT NULL PRIMARY KEY,
+    reference VARCHAR(255) NOT NULL,
+    channel VARCHAR(64) NOT NULL,
+    status VARCHAR(16) NOT NULL CHECK (status IN ('pending', 'paid', 'shipped', 'cancelled')),
+    created_at VARCHAR(40) NOT NULL,
+    paid_at VARCHAR(40) NULL,
+    shipped_at VARCHAR(40) NULL,
+    cancelled_at VARCHAR(40) NULL,
+    tracking VARCHAR(255) NOT NULL DEFAULT '',
+    INDEX orders_by_status (status, created_at DESC, id DESC)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
+
+  await db.exec(`CREATE TABLE IF NOT EXISTS order_fulfillment (
+    order_id VARCHAR(64) NOT NULL PRIMARY KEY,
+    method VARCHAR(16) NOT NULL CHECK (method IN ('shipping', 'pickup')),
+    CONSTRAINT fk_order_fulfillment_order FOREIGN KEY (order_id) REFERENCES orders(id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
+
+  await db.exec(`CREATE TABLE IF NOT EXISTS order_items (
+    order_id VARCHAR(64) NOT NULL,
+    product_position BIGINT NOT NULL,
+    product_code VARCHAR(128) NOT NULL,
+    product_name VARCHAR(255) NOT NULL,
+    quantity INT NOT NULL CHECK (quantity BETWEEN 1 AND ${maxStock}),
+    PRIMARY KEY (order_id, product_position),
+    INDEX order_items_by_product (product_position),
+    CONSTRAINT fk_order_items_order FOREIGN KEY (order_id) REFERENCES orders(id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
+
+  await db.exec(`CREATE TABLE IF NOT EXISTS order_reservations (
+    order_id VARCHAR(64) NOT NULL PRIMARY KEY,
+    until_ms BIGINT NOT NULL,
+    client_key VARCHAR(128) NOT NULL,
+    INDEX order_reservations_by_client (client_key, until_ms),
+    CONSTRAINT fk_order_reservations_order FOREIGN KEY (order_id) REFERENCES orders(id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
+
+  await db.exec(`CREATE TABLE IF NOT EXISTS order_deliveries (
+    order_id VARCHAR(64) NOT NULL PRIMARY KEY,
+    received_at VARCHAR(40) NOT NULL,
+    CONSTRAINT fk_order_deliveries_order FOREIGN KEY (order_id) REFERENCES orders(id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
+
+  await db.exec(`CREATE TABLE IF NOT EXISTS order_proofs (
+    order_id VARCHAR(64) NOT NULL PRIMARY KEY,
+    bytes MEDIUMBLOB NOT NULL,
+    mime VARCHAR(64) NOT NULL,
+    saved_at VARCHAR(40) NOT NULL,
+    CONSTRAINT fk_order_proofs_order FOREIGN KEY (order_id) REFERENCES orders(id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
+
+  await db.exec(`CREATE TABLE IF NOT EXISTS stock_movements (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    product_code VARCHAR(128) NOT NULL,
+    product_name VARCHAR(255) NOT NULL,
+    previous_stock INT NOT NULL,
+    new_stock INT NOT NULL,
+    happened_at VARCHAR(40) NOT NULL
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
+
+  await db.exec(`CREATE TABLE IF NOT EXISTS sessions (
+    id VARCHAR(191) NOT NULL PRIMARY KEY,
+    data LONGTEXT NOT NULL,
+    expires BIGINT NOT NULL,
+    INDEX session_expiration (expires)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
+
+  await db.exec(`CREATE TRIGGER IF NOT EXISTS protect_orders_in_transit
+    BEFORE DELETE ON products FOR EACH ROW
+    BEGIN
+      IF EXISTS (
+        SELECT 1 FROM order_items i
+        JOIN orders o ON o.id = i.order_id
+        LEFT JOIN order_deliveries d ON d.order_id = o.id
+        WHERE i.product_position = OLD.position AND o.status = 'shipped' AND d.order_id IS NULL
+      ) THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'active_order_product';
+      END IF;
+    END`);
+
+  await db.exec(`CREATE TRIGGER IF NOT EXISTS protect_paid_orders
+    BEFORE DELETE ON products FOR EACH ROW
+    BEGIN
+      IF EXISTS (
+        SELECT 1 FROM order_items i
+        JOIN orders o ON o.id = i.order_id
+        LEFT JOIN order_deliveries d ON d.order_id = o.id
+        WHERE i.product_position = OLD.position AND o.status = 'paid' AND d.order_id IS NULL
+      ) THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'active_order_product';
+      END IF;
+    END`);
+
+  await db.exec(`CREATE TRIGGER IF NOT EXISTS capture_stock_movement
+    AFTER UPDATE ON products FOR EACH ROW
+    BEGIN
+      IF OLD.stock <> NEW.stock THEN
+        INSERT INTO stock_movements (product_code, product_name, previous_stock, new_stock, happened_at)
+        VALUES (NEW.id, NEW.name, OLD.stock, NEW.stock, DATE_FORMAT(UTC_TIMESTAMP(3), '%Y-%m-%dT%H:%i:%s.%fZ'));
+      END IF;
+    END`);
+
+  await db.exec(`CREATE TRIGGER IF NOT EXISTS protect_reserved_stock
+    BEFORE UPDATE ON products FOR EACH ROW
+    BEGIN
+      IF NEW.stock < (${reservedStockSql("OLD.position", nowMsSql)}) THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'reserved_stock';
+      END IF;
+    END`);
 }
 
-export function createAccountIndexes(db: CatalogDatabase) {
-  db.exec(`
-    CREATE UNIQUE INDEX IF NOT EXISTS admin_email ON admin_accounts(email);
-    CREATE UNIQUE INDEX IF NOT EXISTS admin_google_sub ON admin_accounts(google_sub);
-  `);
+export async function seedCatalog(db: CatalogDatabase) {
+  if (await db.get("SELECT 1 FROM settings WHERE `key` = 'catalog_initialized'")) return;
+  for (const product of [...defaultProducts].reverse()) {
+    await db.exec(
+      "INSERT INTO products (id, name, category, price, stock, description, image_url) VALUES (?, ?, ?, ?, ?, ?, ?)",
+      [product.id, product.name, product.category, product.price, product.stock, product.description, product.image],
+    );
+  }
+  await db.exec("INSERT INTO settings (`key`, value) VALUES ('catalog_initialized', '1')");
 }

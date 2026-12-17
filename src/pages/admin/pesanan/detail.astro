@@ -24,7 +24,7 @@ if (Astro.request.method === "POST") {
       await saveOrderProof(id, form.get("proof"));
       message = "Bukti pembayaran berhasil disimpan.";
     } else {
-      message = updateOrder(id, form);
+      message = await updateOrder(id, form);
     }
     const action = form.get("action");
     const next = action === "receive" ? "/admin/pesanan?status=received"
@@ -37,8 +37,8 @@ if (Astro.request.method === "POST") {
     error = failure.message;
   }
 }
-const order = findOrder(id);
-const links = order && orderNeighbors(id, context);
+const order = await findOrder(id);
+const links = order && await orderNeighbors(id, context);
 const status = order && orderStatus(order);
 const pickupReady = status === "paid" && order?.fulfillment === "pickup";
 const canShip = status === "paid" && !pickupReady;
@@ -161,3 +161,8 @@ if (!order) Astro.response.status = 404;
   .action-error { margin-block: 12px; }
   .detail-navigation { max-width: 850px; }
 </style>
+
+<script>
+  import { bindAutoWebPUpload } from "../../../lib/webp-upload";
+  bindAutoWebPUpload(document.getElementById("payment-proof") as HTMLInputElement | null);
+</script>

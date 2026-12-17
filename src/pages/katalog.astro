@@ -5,12 +5,11 @@ import { storeContent } from "../lib/landing";
 import Layout from "../layouts/Layout.astro";
 import ProductDetail from "../components/ProductDetail.astro";
 import Pagination from "../components/Pagination.astro";
-import { inDemoDatabase } from "#aeslux-database";
 
-const canEdit = Boolean(await Astro.session?.get("admin")) || inDemoDatabase();
+const canEdit = Boolean(await Astro.session?.get("admin"));
 import { adminTranslator } from "../lib/admin-language";
 const t = adminTranslator(Astro.locals.adminLanguage);
-const catalog = storeContent("katalog");
+const catalog = await storeContent("katalog");
 ---
 
 <Layout title={t(catalog.browserTitle)} description={t(catalog.description)} activePage="katalog">

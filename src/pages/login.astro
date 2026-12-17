@@ -1,7 +1,6 @@
 ---
 import PasswordField from "../components/PasswordField.astro";
-import { randomUUID } from "node:crypto";
-import { canRegisterAdmin, demoAdmin, maxAdminPasswordLength, publicAdminDemo, verifyAdmin } from "../lib/admin-auth";
+import { canRegisterAdmin, demoAdmin, maxAdminPasswordLength, verifyAdmin } from "../lib/admin-auth";
 import { adminHome, saveNoticeFor } from "../lib/save-navigation";
 import { googleClient } from "../lib/google-auth";
 import AdminAccess from "../components/AdminAccess.astro";
@@ -11,7 +10,7 @@ const t = adminTranslator(Astro.locals.adminLanguage);
 
 Astro.response.headers.set("Cache-Control", "no-store");
 if (await Astro.session?.get("admin")) return Astro.redirect(adminHome);
-const canRegister = canRegisterAdmin();
+const canRegister = await canRegisterAdmin();
 const notice = Astro.request.method === "GET" ? await Astro.session?.get("loginNotice") : undefined;
 if (notice) Astro.session?.delete("loginNotice");
 if (notice === "registered") {
@@ -32,14 +31,7 @@ if (Astro.request.method === "POST") {
   const admin = Astro.session && await verifyAdmin(username, password);
   if (Astro.session && admin) {
     await Astro.session.regenerate();
-    Astro.session.delete("adminDemo");
     Astro.session.set("admin", admin);
-    Astro.session.set("adminWelcome", true);
-    return Astro.redirect(adminHome, 303);
-  }
-  if (Astro.session && publicAdminDemo && username === "admin" && password === "admin") {
-    await Astro.session.regenerate();
-    Astro.session.set("adminDemo", randomUUID());
     Astro.session.set("adminWelcome", true);
     return Astro.redirect(adminHome, 303);
   }
@@ -58,7 +50,6 @@ if (Astro.request.method === "POST") {
     <label for="password">{t("Kata sandi")}</label>
     <PasswordField id="password" name="password" autocomplete="current-password" autocapitalize="none" spellcheck="false" required maxlength={maxAdminPasswordLength} aria-invalid={error || undefined} aria-describedby={error ? "login-error" : undefined} />
     <button class="btn btn-primary" type="submit">{t("Masuk")} <Icon name="login" size={18} /></button>
-    {(demoAdmin || publicAdminDemo) && <p class="auth-info">{t("Akun demo")} <strong>{t("admin")}</strong> / <strong>{t("admin")}</strong>{publicAdminDemo && " untuk mencoba panel dengan data latihan"}</p>}
   </form>
   {googleEnabled && <a class="btn btn-outline auth-provider" href="/auth/google">{t("Masuk dengan Google")} <Icon name="login" size={17} /></a>}
   <div class="auth-links">
