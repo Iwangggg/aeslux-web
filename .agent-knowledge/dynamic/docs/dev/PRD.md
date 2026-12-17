@@ -1,6 +1,6 @@
 # Product Requirements Document — Aesluxindo (AESLUX-Web)
 
-> **Status:** `CURRENT` — Evidenced by existing implementation in `src/`, `astro*.config.mjs`, `wrangler.jsonc`, and `docs/`.
+> **Status:** `CURRENT` — Evidenced by existing implementation in `src/`, `astro.config.mjs`, `package.json`, and `docs/`.
 > **Purpose:** Single source of truth for product vision, user stories, implemented capabilities, and open questions.
 
 ---
@@ -9,19 +9,18 @@
 
 ### Elevator Pitch
 
-Aesluxindo (`AESLUX-Web`) is a server-rendered spare-parts catalog, order-request, and store administration web application for **Central Cahaya Aesluxindo**, supporting dual deployment on Node.js (SQLite) and Cloudflare Workers (Durable Objects with SQLite).
+Aesluxindo (`AESLUX-Web`) is a server-rendered spare-parts catalog, order-request, and store administration web application for **Central Cahaya Aesluxindo**, deployed on Node.js (`@astrojs/node` standalone) with **MariaDB** (`mysql2/promise`) on shared hosting (`https://aesluxindo.my.id`).
 
 ### Problem Statement
 
-Central Cahaya Aesluxindo needs a unified public storefront to showcase spare parts, accept time-bounded stock-reserved order requests routed to WhatsApp or external marketplaces, and provide an authenticated admin panel for inventory, order fulfillment, customer reviews, store settings, and PDF/Excel stock recaps—without requiring an external database server.
+Central Cahaya Aesluxindo needs a unified public storefront to showcase spare parts, accept time-bounded stock-reserved order requests routed to WhatsApp or external marketplaces, and provide an authenticated admin panel for inventory, order fulfillment, customer reviews, store settings, and PDF/Excel stock recaps backed by a centralized MariaDB database.
 
 ### Target Users
 
 | Role | Description | Primary Need |
 | --- | --- | --- |
 | **Store Visitor / Buyer** | Public customer browsing `/`, `/katalog`, `/kontak`, `/tentang`, `/bantuan` | Search/filter spare parts, check live availability, and initiate an order via WhatsApp or marketplace link with a 20-minute stock reservation |
-| **Store Administrator** | Authenticated operator accessing `/admin/*` and `/api/admin/*` | Manage products, photos, stock levels, featured slots, orders, payment proofs, reviews, store contact/hero settings, and download PDF/Excel recaps |
-| **Demo Visitor** *(optional mode)* | Unauthenticated user when `AESLUX_PUBLIC_ADMIN_DEMO=1` is enabled on Node.js | Explore catalog and admin workflows in an isolated, ephemeral `:memory:` SQLite session without affecting production data |
+| **Store Administrator** | Authenticated operator accessing `/admin/*` and `/api/admin/*` | Manage products, photos (with automatic client-side WebP conversion), stock levels, featured slots, orders, payment proofs, reviews, store contact/hero settings, and download PDF/Excel recaps |
 
 ---
 
@@ -61,11 +60,11 @@ Central Cahaya Aesluxindo needs a unified public storefront to showcase spare pa
 | 1 | Public Catalog & Search | Server-rendered storefront (`/`, `/katalog`, `/kontak`, `/tentang`, `/bantuan`), search, pagination, and `/api/products` | Epic 1 |
 | 2 | Order Request & 20-Min Reservation | `/api/order-request` validates stock, creates `order_reservations`, and generates WhatsApp/marketplace follow-up URLs | Epic 1 |
 | 3 | Multi-Language & Theme Preferences | 10+ language JSON packs (`src/lib/languages/`), English admin pack (`src/lib/admin-en.json`), and theme toggle | Epic 1 |
-| 4 | Admin Product & Photo CRUD | `/admin/barang`, `/admin/tambah`, `/admin/detail`, `/api/admin/products`, `/api/photos/[id]` | Epic 2 |
+| 4 | Admin Product & Photo CRUD | `/admin/barang`, `/admin/tambah`, `/admin/detail`, `/api/admin/products`, `/api/photos/[id]`, and client-side WebP conversion (`src/lib/webp-upload.ts`) | Epic 2 |
 | 5 | Stock Tracking & Movement Audit | `stock`, `min_stock`, `stock_movements` trigger, and `/admin/stok` | Epic 2 |
 | 6 | Order Lifecycle & Payment Proofs | `/admin/pesanan/*`, delivery confirmation, private `/admin/pesanan/bukti` viewer/downloader, and `/admin/pesanan/notifikasi.json` | Epic 2 |
 | 7 | PDF & Excel Store Recap | `/api/admin/rekap-stok` exporting stock, orders, movements, and reviews (toggleable via `AESLUX_STOCK_EXPORT`) | Epic 2 |
-| 8 | Admin Auth, Google OAuth & Account Mail | `scrypt` password auth, one-time invite registration, Google OIDC PKCE login, and Cloudflare Durable Object outbox → Google Apps Script (`integrations/account-mail.gs`) | Epic 3 |
+| 8 | Admin Auth & Google OAuth | `scrypt` password auth, one-time invite registration, rate-limited login/registration, Google OIDC PKCE login, and MariaDB `sessions` store | Epic 3 |
 
 ### Stated Intent / Drift & Unverified Areas
 
@@ -81,13 +80,13 @@ Central Cahaya Aesluxindo needs a unified public storefront to showcase spare pa
 
 ### Constraints
 
-- **Runtime:** Node.js `>=22.23.4` (`package.json` `engines.node`) using built-in `node:sqlite` (`DatabaseSync`), or Cloudflare Workers with `nodejs_compat` and Durable Objects (`wrangler.jsonc`).
-- **Single-writer SQLite topology:** Node.js deployment must run as a single instance against a persistent volume (`AESLUX_DATA_DIR/aeslux.sqlite`); Cloudflare deployment routes all requests to a single named Durable Object (`env.CATALOG.getByName("aeslux-catalog")`).
-- **Upload limits:** Product/request photo payload capped at 3 MB (`maxPhotoRequestBytes` in `src/lib/photo-limits.ts`, enforced in `src/cloudflare/worker.ts` and `astro.config.mjs` `bodySizeLimit: 6 * 1024 * 1024`).
+- **Runtime:** Node.js `>=22.23.4` (`package.json` `engines.node`) running `@astrojs/node` standalone (`dist/server/entry.mjs`) on Jagoan Hosting cPanel/LiteSpeed (`24.24.0` in production).
+- **Database:** Centralized MariaDB (`mysql2/promise` pool, max 10 connections, `utf8mb4`), replacing legacy SQLite and Cloudflare Durable Object storage.
+- **Upload limits:** Product/request photo payload capped at 3 MB (`maxPhotoRequestBytes` in `src/lib/photo-limits.ts` and `astro.config.mjs` `bodySizeLimit: 6 * 1024 * 1024`), with client-side Canvas-to-WebP conversion (`0.8` quality).
 
 ### Assumptions
 
-- **HTTPS in production:** Secure session cookies (`astro.cloudflare.config.mjs` sets `secure: true`; `astro.config.mjs` sets `secure: site?.protocol === "https:"`) and Google OAuth require `AESLUX_SITE_URL` to be an `https://` origin.
+- **HTTPS in production:** Secure session cookies (`astro.config.mjs` defaults `cookie.secure` to `site.protocol === "https:"`, or `process.env.NODE_ENV === "production"` when `AESLUX_SITE_URL` is omitted) and Google OAuth require `AESLUX_SITE_URL` to be an `https://` origin.
 - **Open Question:** Confirm whether `DESIGN.md` should be replaced with Aesluxindo's actual visual design system or kept as an external reference.
 
 ---
@@ -96,9 +95,9 @@ Central Cahaya Aesluxindo needs a unified public storefront to showcase spare pa
 
 | Metric | Target | Measurement Method |
 | --- | --- | --- |
-| Order reservation integrity | Zero oversold `pending` reservations | SQLite `protect_reserved_stock` trigger and `AvailabilityError` handling in `src/lib/orders.ts` |
-| Admin endpoint protection | 100% of `/admin/*` and `/api/admin/*` require valid session (except explicit demo mode) | Middleware redirect (`src/middleware.ts`) + handler-level `401`/`403` checks |
-| Build & deployment parity | Both `npm run build` (Node) and `npm run build:cloudflare` (CF) succeed | CI/manual build verification (note: automated test suite is currently absent in repo) |
+| Order reservation integrity | Zero oversold `pending` reservations | MariaDB `protect_reserved_stock` trigger and `AvailabilityError` handling in `src/lib/orders.ts` |
+| Admin endpoint protection | 100% of `/admin/*` and `/api/admin/*` require valid session | Middleware redirect (`src/middleware.ts`) + handler-level `401`/`403` checks |
+| Build & deployment readiness | `ASTRO_TELEMETRY_DISABLED=1 npm run build` succeeds and production serves `HTTP/2 200` | Build verification and live deployment on `https://aesluxindo.my.id` |
 
 ---
 
