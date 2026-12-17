@@ -1,6 +1,7 @@
 ---
 import PasswordField from "../components/PasswordField.astro";
 import { canRegisterAdmin, demoAdmin, maxAdminPasswordLength, verifyAdmin } from "../lib/admin-auth";
+import { checkRateLimit, clearRateLimit } from "../lib/rate-limit";
 import { adminHome, saveNoticeFor } from "../lib/save-navigation";
 import { googleClient } from "../lib/google-auth";
 import AdminAccess from "../components/AdminAccess.astro";
@@ -22,27 +23,40 @@ const googleNotices = {
 };
 const googleEnabled = Boolean(googleClient(Astro.site));
 let error = false;
+let rateLimited = false;
 let username = "";
 
 if (Astro.request.method === "POST") {
   const form = await Astro.request.formData();
   username = String(form.get("username") ?? "").trim().slice(0, 121);
-  const password = String(form.get("password") ?? "");
-  const admin = Astro.session && await verifyAdmin(username, password);
-  if (Astro.session && admin) {
-    await Astro.session.regenerate();
-    Astro.session.set("admin", admin);
-    Astro.session.set("adminWelcome", true);
-    return Astro.redirect(adminHome, 303);
+  const limitKey = `login:${Astro.clientAddress}:${username.toLowerCase()}`;
+  if (!checkRateLimit(limitKey)) {
+    Astro.response.status = 429;
+    Astro.response.headers.set("Retry-After", "900");
+    rateLimited = true;
+    error = true;
+  } else {
+    const password = String(form.get("password") ?? "");
+    const admin = Astro.session && await verifyAdmin(username, password);
+    if (Astro.session && admin) {
+      clearRateLimit(limitKey);
+      await Astro.session.regenerate();
+      Astro.session.set("admin", admin);
+      Astro.session.set("adminWelcome", true);
+      return Astro.redirect(adminHome, 303);
+    }
+    Astro.response.status = 401;
+    error = true;
   }
-  Astro.response.status = 401;
-  error = true;
 }
 ---
 <AdminAccess title={t("Masuk Pengelola | Aesluxindo")} heading={t("Masuk Pengelola")} description={t("Masuk untuk mengelola barang, pesanan, dan pengaturan toko.")}>
   <form method="post" action="/login" autocomplete="on">
     {error && (
-      <p class="auth-message" id="login-error" role="alert"><strong>{t("Gagal masuk.")}</strong> {t("Username atau kata sandi salah. Silakan coba lagi.")}</p>
+      <p class="auth-message" id="login-error" role="alert">
+        <strong>{t("Gagal masuk.")}</strong>{" "}
+        {t(rateLimited ? "Terlalu banyak percobaan masuk. Coba lagi dalam 15 menit." : "Username atau kata sandi salah. Silakan coba lagi.")}
+      </p>
     )}
     {(notice === "google-email" || notice === "google-retry") && <p class="auth-message" role="alert">{t(googleNotices[notice])}</p>}
     <label for="username">{t("Username")}</label>
