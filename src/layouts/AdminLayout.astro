@@ -15,7 +15,6 @@ import AdminNotifications from "../components/AdminNotifications.astro";
 import { getAdminProfile } from "../lib/admin-auth";
 import { languageDirection } from "../lib/languages";
 import { adminTranslator, serializedMessages } from "../lib/admin-language";
-import { inDemoDatabase } from "#aeslux-database";
 import { stockExportEnabled } from "../lib/site-features";
 import { adminHome } from "../lib/save-navigation";
 
@@ -24,19 +23,17 @@ interface Props {
   activeMenu?: "barang" | "pesanan" | "stok" | "tambah" | "ulasan" | "pengaturan" | "none";
 }
 const { title = "Admin — Aesluxindo", activeMenu = "none" } = Astro.props;
-const demo = inDemoDatabase();
 const admin = await Astro.session?.get("admin");
-const profile = getAdminProfile(admin);
-const photo = profile && hasAdminAvatar(profile.accountId) ? avatarUrl : undefined;
-const accountTheme = preferredAdminTheme(admin) ?? (demo ? await Astro.session?.get("adminTheme") : undefined);
+const profile = await getAdminProfile(admin);
+const photo = profile && (await hasAdminAvatar(profile.accountId)) ? avatarUrl : undefined;
+const accountTheme = await preferredAdminTheme(admin);
 const preference = pageTheme(Astro.cookies.get(themeCookie)?.value, accountTheme);
 const theme = preference === "system" ? undefined : preference;
 const language = Astro.locals.adminLanguage ?? "id";
 const t = adminTranslator(language);
 const username = profile?.username ?? (admin && typeof admin === "object" && "username" in admin
   && typeof admin.username === "string" ? admin.username : "Admin");
-const welcome = Astro.request.method === "GET" && await Astro.session?.get("adminWelcome");
-if (welcome) Astro.session?.delete("adminWelcome");
+const welcome = Boolean(Astro.locals.adminWelcome);
 const nav = [
   { menu: "barang", href: adminHome, label: "Daftar Barang" },
   { menu: "pesanan", href: "/admin/pesanan", label: "Pesanan" },
@@ -89,7 +86,6 @@ const nav = [
                 {(profile || admin === true) && <a href="/admin/pengaturan/akun" aria-current={Astro.url.pathname === "/admin/pengaturan/akun" ? "page" : undefined}><Icon name="user" size={17} /> {t("Akun Saya")}</a>}
                 <a href="/admin/pengaturan" aria-current={Astro.url.pathname === "/admin/pengaturan" ? "page" : undefined}><Icon name="settings" size={17} /> {t("Pengaturan")}</a>
                 <a href="/admin/panduan" aria-current={Astro.url.pathname === "/admin/panduan" ? "page" : undefined}><Icon name="info" size={17} /> {t("Panduan Admin")}</a>
-                {demo && <a href="/login"><Icon name="login" size={17} /> {t("Masuk sebagai Pengelola")}</a>}
                 <form method="post" action="/logout"><button type="submit"><Icon name="logout" size={17} /> {t("Keluar")}</button></form>
               </div>
             </div>
