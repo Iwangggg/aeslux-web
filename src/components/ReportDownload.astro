@@ -1,0 +1,39 @@
+---
+import Icon from "./Icon.astro";
+import { adminTranslator } from "../lib/admin-language";
+const t = adminTranslator(Astro.locals.adminLanguage);
+---
+<div class="report-download">
+  <button type="button" class="btn btn-outline" data-report-open data-tour-target="excel" aria-haspopup="dialog">
+    {t("Unduh Rekap Toko")}
+  </button>
+  <dialog class="admin-dialog" aria-labelledby="report-download-title" data-report-dialog>
+    <header class="admin-dialog-head">
+      <h2 id="report-download-title">{t("Pilih Format Rekap")}</h2>
+      <button class="admin-dialog-close" aria-label={t("Tutup")} type="button" data-report-close>
+        <Icon name="close" size={18} />
+      </button>
+    </header>
+    <p>{t("Rekap berisi stok, pesanan, mutasi, dan ulasan.")}</p>
+    <div class="report-formats">
+      <a href="/api/admin/rekap-stok?format=pdf" class="btn btn-outline">{t("Unduh PDF")}</a>
+      <a href="/api/admin/rekap-stok?format=xlsx" class="btn btn-primary">{t("Unduh Excel")}</a>
+    </div>
+  </dialog>
+</div>
+
+<style>
+  .report-download p { color: var(--green-soft); margin-block: .5rem 1rem; }
+  .report-formats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+  @media (max-width: 480px) {
+    .report-download > .btn { width: 100%; padding-inline: .5rem; font-size: .83rem; }
+  }
+</style>
+
+<script>
+  const trigger = document.querySelector<HTMLButtonElement>("[data-report-open]");
+  const dialog = document.querySelector<HTMLDialogElement>("[data-report-dialog]");
+  trigger?.addEventListener("click", () => dialog?.showModal());
+  dialog?.querySelector("[data-report-close]")?.addEventListener("click", () => dialog.close());
+  dialog?.addEventListener("close", () => trigger?.focus({ preventScroll: true }));
+</script>

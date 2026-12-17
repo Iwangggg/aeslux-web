@@ -1,0 +1,42 @@
+---
+import Icon from "./Icon.astro";
+import Layout from "../layouts/Layout.astro";
+
+interface Props {
+  title: string;
+  heading: string;
+  description: string;
+}
+
+const { title, heading, description } = Astro.props;
+---
+<Layout title={title} noindex>
+  <section class="container auth-page">
+    <div class="auth-panel glass">
+      <header class="auth-intro">
+        <span class="auth-icon"><Icon name="login" size={26} /></span>
+        <h1>{heading}</h1>
+        <p>{description}</p>
+      </header>
+      <slot />
+    </div>
+  </section>
+</Layout>
+
+<style>
+  .auth-page { display: grid; place-items: center; padding-block: clamp(28px, 5vw, 54px) 70px; }
+  .auth-panel { width: min(100%, 515px); padding: clamp(24px, 5vw, 48px); border-radius: 32px; }
+  .auth-intro { display: grid; justify-items: center; text-align: center; }
+  .auth-icon { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 17px; background: var(--mint); color: var(--green); margin-bottom: 17px; }
+  h1 { font-size: clamp(1.625rem, 1.45rem + .65vw, 1.9375rem); margin-bottom: 8px; }
+  p, .auth-panel :global(.auth-links) { color: var(--green-soft); }
+  .auth-panel :global(form) { display: grid; gap: 8px; margin-block: 22px; }
+  .auth-panel :global(label) { font-weight: 700; }
+  .auth-panel :global(input:not([type="checkbox"])) { width: 100%; margin-bottom: 5px; }
+  .auth-panel :global(input[aria-invalid="true"]) { border-color: var(--red); }
+  .auth-panel :global(.auth-message) { border: 1px solid var(--critical-border); border-left: 4px solid var(--red); border-radius: 12px; background: var(--critical-background); color: var(--critical-text); padding: 10px 12px; margin-block: 3px; overflow-wrap: anywhere; }
+  .auth-panel :global(.auth-info) { font-size: 14px; color: var(--green-soft); margin-bottom: 5px; }
+  .auth-panel :global(.auth-provider) { display: inline-flex; gap: 7px; width: 100%; }
+  .auth-panel :global(.auth-links) { display: grid; justify-items: start; gap: 8px; margin-top: 18px; }
+</style>
+

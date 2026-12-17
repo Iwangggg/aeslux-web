@@ -1,0 +1,14 @@
+---
+const { id } = Astro.props as { id: string };
+---
+<div class="search-correction" id={id} tabindex="-1" hidden>
+  <p role="status"></p>
+  <button type="button" class="text-link" data-search-original></button>
+</div>
+<style>
+  .search-correction { min-width: 0; margin-block: 6px; overflow-wrap: anywhere; color: var(--green-soft); font-size: .875rem; }
+  .search-correction button {
+    min-height: 44px; padding: 3px 0; border: 0; background: transparent; text-align: start;
+    color: var(--green); text-decoration: underline; text-underline-offset: 3px;
+  }
+</style>

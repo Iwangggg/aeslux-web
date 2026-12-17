@@ -1,0 +1,31 @@
+---
+import { adminTranslator } from "../lib/admin-language";
+import { pageNumbers } from "../lib/pagination";
+
+const { label, id, current = 1, count = 1, href } = Astro.props as {
+  label: string;
+  id?: string;
+  current?: number;
+  count?: number;
+  href?: (page: number) => string;
+};
+const t = adminTranslator(Astro.locals.adminLanguage);
+---
+<nav id={id} class="pagination" aria-label={t(label)} hidden={!href}>
+  {href && (
+    <>
+      <p>{t("Halaman {count} dari {total}", { count: current, total: count })}</p>
+      <div class="pagination-controls">
+        {current > 1
+          ? <a class="filter-chip pagination-arrow" href={href(current - 1)} aria-label={t("Sebelumnya")} rel="prev">‹</a>
+          : <button type="button" class="filter-chip pagination-arrow" aria-label={t("Sebelumnya")} disabled>‹</button>}
+        {pageNumbers(current, count).map((page) => page === current
+          ? <span class="filter-chip" aria-current="page" aria-label={t("Halaman {count}", { count: page })}>{page}</span>
+          : <a class="filter-chip" href={href(page)} aria-label={t("Halaman {count}", { count: page })}>{page}</a>)}
+        {current < count
+          ? <a class="filter-chip pagination-arrow" href={href(current + 1)} aria-label={t("Berikutnya")} rel="next">›</a>
+          : <button type="button" class="filter-chip pagination-arrow" aria-label={t("Berikutnya")} disabled>›</button>}
+      </div>
+    </>
+  )}
+</nav>

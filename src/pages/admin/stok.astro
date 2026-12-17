@@ -1,0 +1,358 @@
+---
+import AdminLayout from "../../layouts/AdminLayout.astro";
+import { adminTranslator } from "../../lib/admin-language";
+const t = adminTranslator(Astro.locals.adminLanguage);
+---
+
+<AdminLayout title={t("Pemantauan Stok — Admin Aesluxindo")} activeMenu="stok">
+  <div class="container">
+    <div class="page-head">
+      <div>
+        <h1>{t("Pemantauan Stok")}</h1>
+        <p>{t("Stok fisik berkurang setelah pembayaran disetujui. Pesanan masuk menahan stok tersedia di katalog.")}</p>
+      </div>
+    </div>
+
+    <section class="stock-section" aria-labelledby="stock-summary-title">
+      <h2 id="stock-summary-title">{t("Ringkasan Stok")}</h2>
+      <div class="summary-bar">
+        <div>
+          <span>{t("Jenis Barang")}</span>
+          <strong id="totalItems">0</strong>
+        </div>
+        <div>
+          <span>{t("Unit Fisik")}</span>
+          <strong id="totalUnits">0</strong>
+        </div>
+        <div>
+          <span>{t("Perlu Restock")}</span>
+          <strong id="lowStockItems" class="text-red">0</strong>
+        </div>
+        <div>
+          <span>{t("Stok Habis")}</span>
+          <strong id="outOfStockItems" class="text-red">0</strong>
+        </div>
+      </div>
+    </section>
+
+    <section class="stock-section" aria-labelledby="stock-list-title">
+      <h2 id="stock-list-title">{t("Stok per Barang")}</h2>
+      <div class="filter-bar">
+        <div class="admin-filter-grid stock-filters" id="stockFilterTabs" role="group" aria-label={t("Filter stok")}>
+          <button type="button" class="filter-chip" data-status="all" aria-pressed="true">{t("Semua")}</button>
+          <button type="button" class="filter-chip" data-status="safe" aria-pressed="false">{t("Stok Aman")}</button>
+          <button type="button" class="filter-chip" data-status="low" aria-pressed="false">{t("Perlu Restock")}</button>
+          <button type="button" class="filter-chip" data-status="empty" aria-pressed="false">{t("Stok Habis")}</button>
+        </div>
+        <span id="saveFeedback" class="save-note" role="status"></span>
+      </div>
+
+      <div id="stokList" class="stok-list"></div>
+
+      <div id="emptyStok" class="empty-state" hidden>
+        <p>{t("Tidak ada barang dengan status stok tersebut.")}</p>
+      </div>
+    </section>
+  </div>
+</AdminLayout>
+
+<style>
+  .stock-section { margin-top: 1.25rem; }
+  .stock-section + .stock-section { margin-top: 1.6875rem; }
+
+  .summary-bar {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.75rem;
+    margin-top: 0.625rem;
+  }
+
+  .summary-bar > div {
+    padding: 0.875rem 1rem;
+    border: 1px solid var(--green-border);
+    border-radius: 1rem;
+    background: var(--glass);
+  }
+
+  .summary-bar span {
+    display: block;
+    font-size: 0.8125rem;
+    color: var(--green-soft);
+    margin-bottom: 0.375rem;
+  }
+
+  .summary-bar strong {
+    font-size: 2rem;
+    font-weight: 750;
+  }
+
+  .filter-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.625rem 0 0.8125rem;
+    border-bottom: 1px solid var(--green-border);
+    gap: 1rem;
+  }
+
+  .stock-filters { --filter-columns: 2; }
+
+  .save-note {
+    font-size: 0.875rem;
+    color: var(--green-soft);
+  }
+  .save-note:empty { display: none; }
+
+  .stok-list {
+    display: flex;
+    flex-direction: column;
+  }
+
+  :global(.stok-row) {
+    display: grid;
+    grid-template-columns: 1.5fr 1fr 0.8fr auto;
+    gap: 1.5rem;
+    align-items: center;
+    padding: 1.125rem 0;
+    border-bottom: 1px solid var(--green-border);
+    transition: background-color 160ms ease-out;
+  }
+  @media (min-width: 921px) {
+    .stok-list { margin-inline: calc(-1 * var(--admin-gutter)); }
+    :global(.stok-row) { padding-inline: var(--admin-gutter); }
+  }
+
+  :global(.stok-name strong) {
+    display: block;
+    font-size: 0.9375rem;
+    font-weight: 500;
+    margin-bottom: 2px;
+  }
+
+  :global(.stok-name span) {
+    font-size: 0.875rem;
+    color: var(--green-soft);
+  }
+
+  :global(.stok-info) { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; margin-block: 0.3125rem; font-size: 0.8125rem; }
+  :global(.stok-cat) {
+    font-size: 0.8125rem;
+    color: var(--green-soft);
+  }
+
+  :global(.stok-status) {
+    display: inline-block;
+    font-size: 0.8125rem;
+    letter-spacing: 0.035em;
+    text-transform: uppercase;
+    padding: 0.1875rem 0.5625rem;
+    border: 1px solid var(--green-border);
+    width: max-content;
+  }
+
+  :global(.stok-status.low) {
+    color: var(--red);
+    border-color: var(--red);
+  }
+
+  :global(.stok-controls) {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  :global(.stok-controls button) {
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: 0.625rem;
+    background: var(--white);
+    border: 1px solid var(--green-border);
+    color: var(--green);
+    font-size: 0.9375rem;
+  }
+
+  :global(.stok-controls button:not(:disabled):hover) {
+    border-color: var(--green);
+  }
+
+  :global(.stok-controls button:disabled) { opacity: .45; cursor: default; }
+
+  :global(.stok-controls input) {
+    width: 4.5rem;
+    height: 2.75rem;
+    text-align: center;
+    border: 1px solid var(--green-border);
+    color: var(--green);
+    padding: 0 0.375rem;
+  }
+
+  .empty-state {
+    padding: 4rem 0;
+    text-align: center;
+    color: var(--green-soft);
+  }
+
+  @media (max-width: 820px) {
+    .summary-bar {
+      grid-template-columns: 1fr 1fr;
+    }
+    .filter-bar {
+      flex-direction: column;
+      align-items: flex-start;
+    }
+    .stock-filters { width: 100%; }
+    :global(.stok-row) {
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 0.5625rem 0.625rem;
+      margin-top: 0.75rem;
+      padding: 0.8125rem;
+      border: 1px solid var(--green-border);
+      border-radius: 0.875rem;
+    }
+    :global(.stok-name), :global(.stok-cat) { grid-column: 1 / -1; }
+    :global(.stok-controls) { justify-content: flex-end; }
+    :global(.stok-controls input) { width: 4rem; }
+  }
+  @media (max-width: 380px) {
+    :global(.stok-controls) { grid-column: 1 / -1; justify-content: flex-start; }
+  }
+</style>
+
+<script>
+  import { browserAdminTranslator } from "../../lib/browser-language";
+  import { loadProducts, saveProduct, type CatalogProduct } from "../../lib/catalog-client";
+  import { showSaveNotice } from "../../lib/save-navigation";
+  import { maxStock, stockLabels, stockStatus, stockUpdateNotice } from "../../lib/stock";
+  const t = browserAdminTranslator();
+  const listEl = document.getElementById("stokList");
+  const emptyEl = document.getElementById("emptyStok");
+  const feedbackEl = document.getElementById("saveFeedback");
+
+  let activeStatus = "all";
+
+  let items: CatalogProduct[] = [];
+  let saving = false;
+
+  function reportStatus(message: string, failed = false) {
+    if (!feedbackEl) return;
+    feedbackEl.textContent = message;
+    feedbackEl.classList.toggle("form-error", failed);
+  }
+
+  async function changeStock(id: string, change: Record<string, string>) {
+    if (saving) return;
+    saving = true;
+    const before = items.find((item) => item.id === id);
+    const activeButton = document.activeElement instanceof HTMLButtonElement && listEl?.contains(document.activeElement)
+      ? document.activeElement : null;
+    const controls = listEl?.querySelectorAll<HTMLInputElement | HTMLButtonElement>("input, button");
+    controls?.forEach((control) => { control.disabled = true; });
+    try {
+      const result = await saveProduct({ action: "stock", currentId: id, ...change });
+      const product = result.product;
+      if (product) items = items.map((item) => item.id === id ? product : item);
+      reportStatus("");
+      if (before && product) {
+        const notice = stockUpdateNotice(before, product, t);
+        showSaveNotice(notice.message, notice.warning, "stock");
+      }
+    } catch (error) {
+      reportStatus(t(error instanceof Error ? error.message : "Stok belum tersimpan."), true);
+    } finally {
+      saving = false;
+      render();
+      if (activeButton && document.activeElement === document.body) {
+        const replacement = Array.from(listEl?.querySelectorAll<HTMLButtonElement>("[data-delta]:enabled") ?? []).find(
+          (button) => button.dataset.id === activeButton.dataset.id && button.dataset.delta === activeButton.dataset.delta,
+        );
+        (replacement ?? document.querySelector<HTMLButtonElement>("#stockFilterTabs [aria-pressed=true]"))?.focus({ preventScroll: true });
+      }
+    }
+  }
+
+  const esc = (v) =>
+    String(v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;" }[c]));
+
+  function render() {
+    const totalUnits = items.reduce((s, i) => s + Number(i.stock || 0), 0);
+    const lowCount = items.filter((item) => stockStatus(item) === "low").length;
+    const emptyCount = items.filter((i) => Number(i.stock || 0) === 0).length;
+
+    document.getElementById("totalItems").textContent = items.length;
+    document.getElementById("totalUnits").textContent = totalUnits;
+    document.getElementById("lowStockItems").textContent = lowCount;
+    document.getElementById("outOfStockItems").textContent = emptyCount;
+
+    const filtered = items.filter((item) => activeStatus === "all" || stockStatus(item) === activeStatus);
+
+    emptyEl.hidden = filtered.length > 0;
+    listEl.innerHTML = filtered
+      .map((item) => {
+        const s = Number(item.stock || 0);
+        const status = stockStatus(item);
+        const statusClass = status === "safe" ? "stok-status" : "stok-status low";
+        return `
+          <article class="stok-row">
+            <div class="stok-name">
+              <a href="/admin/detail?id=${encodeURIComponent(item.id)}" style="color:inherit;text-decoration:none;">
+                <strong>${esc(item.name)}</strong>
+              </a>
+              <div class="stok-info">
+                <span>${t("Kode")}: ${esc(item.id)}</span>
+                <span>${t("Harga")}: ${esc(item.price)}</span>
+                <a class="text-link" href="/admin/detail?id=${encodeURIComponent(item.id)}">${t("Detail & Edit")}</a>
+              </div>
+              <span>${t("Batas restok {count} unit", { count: item.minStock })}</span>
+            </div>
+            <div class="stok-cat">${esc(item.category)}</div>
+            <span class="${statusClass}">${t(stockLabels[status])}</span>
+            <div class="stok-controls">
+              <button type="button" data-delta="-1" data-id="${esc(item.id)}" aria-label="${esc(t("Kurangi stok {name}", { name: item.name }))}" ${s === 0 ? "disabled" : ""}>−</button>
+              <input type="number" min="0" max="${maxStock}" value="${s}" data-stock-input="${esc(item.id)}" aria-label="${esc(t("Jumlah stok {name}", { name: item.name }))}" />
+              <button type="button" data-delta="1" data-id="${esc(item.id)}" aria-label="${esc(t("Tambah stok {name}", { name: item.name }))}" ${s >= maxStock ? "disabled" : ""}>+</button>
+            </div>
+          </article>
+        `;
+      })
+      .join("");
+
+    listEl.querySelectorAll("[data-delta]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const id = btn.getAttribute("data-id");
+        const delta = btn.getAttribute("data-delta");
+        if (id && delta) void changeStock(id, { delta });
+      });
+    });
+
+    listEl.querySelectorAll("[data-stock-input]").forEach((inp) => {
+      inp.addEventListener("change", () => {
+        const item = items.find((product) => product.id === inp.getAttribute("data-stock-input"));
+        if (item && inp instanceof HTMLInputElement) {
+          if (inp.value.trim() === "" || !inp.validity.valid) {
+            inp.value = String(item.stock);
+            reportStatus("Masukkan jumlah stok yang valid.", true);
+            return;
+          }
+          if (Number(inp.value) === item.stock) return;
+          void changeStock(item.id, { stock: inp.value, revision: String(item.revision) });
+        }
+      });
+    });
+  }
+
+  document.querySelectorAll("#stockFilterTabs button").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("#stockFilterTabs button").forEach((button) => {
+        button.setAttribute("aria-pressed", String(button === btn));
+      });
+      activeStatus = btn.getAttribute("data-status") || "all";
+      render();
+    });
+  });
+
+  loadProducts().then((products) => {
+    items = products;
+    render();
+  }).catch(() => reportStatus(t("Data stok belum dapat dimuat."), true));
+</script>
+

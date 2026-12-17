@@ -1,0 +1,34 @@
+---
+import Icon from "./Icon.astro";
+import { adminTranslator } from "../lib/admin-language";
+import { whatsappAdmins, whatsappHref, type getContact } from "../lib/site-contact";
+
+interface Props {
+  contact: Awaited<ReturnType<typeof getContact>>;
+  ordering?: boolean;
+}
+const { contact, ordering = false } = Astro.props;
+const t = adminTranslator(Astro.locals.adminLanguage);
+---
+<div class="whatsapp-admins">
+  {whatsappAdmins.filter(({ key }) => contact[key]).map(({ id, key, label }) => {
+    const href = whatsappHref(contact[key]);
+    return (
+      <a class="btn btn-outline" href={href} data-whatsapp-admin={id} data-contact-url={href}
+        data-channel={ordering ? "WhatsApp" : undefined}>
+        <Icon name="user" size={21} />
+        <span>{t(label)}</span>
+        <Icon name="external" size={16} />
+      </a>
+    );
+  })}
+</div>
+
+<style>
+  .whatsapp-admins { display: grid; gap: 9px; }
+  .whatsapp-admins a {
+    display: grid; grid-template-columns: 22px minmax(0, 1fr) 16px; gap: 11px;
+    justify-items: start; text-align: start; border-radius: 13px;
+  }
+  :global([data-sending]) .whatsapp-admins a { opacity: .6; pointer-events: none; }
+</style>

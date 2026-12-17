@@ -1,0 +1,56 @@
+---
+import Icon from "./Icon.astro";
+import { adminTranslator } from "../lib/admin-language";
+const { theme, mode = "admin" } = Astro.props;
+const t = adminTranslator(Astro.locals.adminLanguage);
+---
+<button
+  type="button" class:list={["toolbar-button", "tool-icon", mode === "site" ? "site-theme-toggle" : "admin-theme-toggle"]}
+  data-theme-toggle data-tour-target={mode === "admin" ? "theme" : undefined} aria-label={t("Mode gelap")}
+  aria-pressed={theme === "dark"} title={t("Mode gelap")}
+>
+  <span class="theme-moon"><Icon name="moon" size={20} /></span>
+  <span class="theme-sun"><Icon name="sun" size={20} /></span>
+</button>
+
+<style>
+  .theme-moon { display: inline-flex; }
+  .theme-sun { display: none; }
+  :global([data-theme="dark"]) .theme-moon { display: none; }
+  :global([data-theme="dark"]) .theme-sun { display: inline-flex; }
+</style>
+
+<script>
+  import { browserAdminTranslator } from "../lib/browser-language";
+  import { showSaveNotice } from "../lib/save-navigation";
+
+  const toggle = document.querySelector<HTMLButtonElement>("[data-theme-toggle]");
+  const t = browserAdminTranslator();
+  function applyTheme(theme: "light" | "dark") {
+    document.documentElement.dataset.theme = theme;
+    toggle?.setAttribute("aria-pressed", String(theme === "dark"));
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme === "dark" ? "#151517" : "#f4f6f3");
+  }
+  toggle?.addEventListener("click", async () => {
+    if (toggle.getAttribute("aria-busy") === "true") return;
+    const previous = document.documentElement.dataset.theme === "dark" ? "dark" : "light";
+    const theme = previous === "dark" ? "light" : "dark";
+    applyTheme(theme);
+    toggle.setAttribute("aria-busy", "true");
+    try {
+      const response = await fetch("/api/preferences/theme", {
+        method: "POST", body: new URLSearchParams({ theme }), redirect: "error", keepalive: true,
+      });
+      if (!response.ok) throw new Error();
+    } catch {
+      applyTheme(previous);
+      showSaveNotice(t("Tema belum tersimpan. Coba lagi."), true);
+    } finally {
+      toggle.removeAttribute("aria-busy");
+    }
+  });
+  applyTheme(document.documentElement.dataset.theme === "dark" ? "dark" : "light");
+  window.addEventListener("pageshow", (event) => {
+    if (event.persisted) window.location.reload();
+  });
+</script>

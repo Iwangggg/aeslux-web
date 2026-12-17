@@ -1,0 +1,67 @@
+---
+import Icon from "./Icon.astro";
+import { mapsHref, type getContact } from "../lib/site-contact";
+
+interface Props {
+  contact: Awaited<ReturnType<typeof getContact>>;
+  title: string;
+  directions: string;
+}
+
+const { contact, title, directions } = Astro.props;
+const embed = new URL("https://www.google.com/maps");
+embed.searchParams.set("q", contact.address);
+embed.searchParams.set("output", "embed");
+import { adminTranslator } from "../lib/admin-language";
+const t = adminTranslator(Astro.locals.adminLanguage);
+---
+<section class="map-card" aria-labelledby="location-title">
+  <div class="map-info">
+    <div class="map-copy">
+      <Icon name="pin" size={24} />
+      <h2 id="location-title">{title}</h2>
+      <p>{contact.address}</p>
+    </div>
+    <a class="btn btn-outline" href={mapsHref(contact)}>
+      {directions} <Icon name="external" size={17} />
+    </a>
+  </div>
+  <div class="map-frame">
+    <iframe title={t("Peta lokasi Aesluxindo")} src={embed.href} width="680" height="340" loading="eager" referrerpolicy="strict-origin-when-cross-origin" sandbox="allow-scripts allow-same-origin" allowfullscreen></iframe>
+  </div>
+</section>
+
+<style>
+  .map-card {
+    display: grid;
+    grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr);
+    overflow: hidden;
+    border: 1px solid var(--green-border);
+    border-radius: 28px;
+    background: var(--glass);
+    box-shadow: var(--shadow);
+  }
+
+  .map-info {
+    display: grid;
+    align-content: center;
+    justify-items: start;
+    gap: 18px;
+    padding: clamp(22px, 4vw, 44px);
+  }
+  .map-copy { display: grid; gap: 8px; justify-items: start; }
+  .map-copy > svg { color: var(--red); }
+  .map-copy h2 { overflow-wrap: anywhere; }
+  .map-copy p { color: var(--green-soft); overflow-wrap: anywhere; }
+
+  .map-frame { position: relative; isolation: isolate; min-height: clamp(320px, 28vw, 390px); background: var(--surface-soft); }
+  :global([data-theme="dark"]) iframe { filter: brightness(.89); }
+  iframe { position: absolute; inset: 0; display: block; width: 100%; height: 100%; border: 0; }
+
+  @media (max-width: 700px) {
+    .map-card { grid-template-columns: minmax(0, 1fr); border-radius: 22px; }
+    .map-info { padding: 18px 20px; gap: 12px; }
+    .map-copy > svg { display: none; }
+    .map-frame { min-height: clamp(245px, 65vw, 300px); }
+  }
+</style>

@@ -1,0 +1,23 @@
+---
+import LanguageOptions from "./LanguageOptions.astro";
+import { adminTranslator } from "../lib/admin-language";
+
+const { id, returnTo } = Astro.props as { id: string; returnTo: string };
+const t = adminTranslator(Astro.locals.adminLanguage);
+---
+<form class="language-picker" action="/api/preferences/language" method="post" data-language-picker>
+  <input type="hidden" name="returnTo" value={returnTo} />
+  <label for={id}>{t("Bahasa")}</label>
+  <select id={id} name="language"><LanguageOptions current={Astro.locals.adminLanguage} /></select>
+</form>
+<script is:inline>
+  document.currentScript.previousElementSibling.querySelector("select")?.addEventListener("change", function () {
+    this.form.requestSubmit();
+  });
+</script>
+
+<style>
+  .language-picker { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 14px; }
+  label { color: var(--green); font-weight: 700; }
+  select { min-height: 42px; width: min(180px, 100%); font-size: .875rem; }
+</style>

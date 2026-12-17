@@ -1,0 +1,23 @@
+---
+import { pageTheme, themeCookie, type ThemePreference } from "../lib/admin-preferences";
+
+interface Props {
+  preference?: ThemePreference;
+}
+const { preference } = Astro.props;
+const theme = preference === "system" ? undefined : preference;
+const hasBrowserPreference = pageTheme(Astro.cookies.get(themeCookie)?.value) !== undefined;
+---
+<meta name="theme-color" content={theme === "dark" ? "#151517" : "#f4f6f3"} />
+<script is:inline define:vars={{ hasBrowserPreference, themeCookie }}>
+  const root = document.documentElement;
+  if (!hasBrowserPreference) {
+    const saved = root.dataset.theme || "system";
+    const secure = location.protocol === "https:" ? "; Secure" : "";
+    document.cookie = themeCookie + "=" + saved + "; Path=/; Max-Age=31536000; SameSite=Lax" + secure;
+  }
+  if (!root.dataset.theme && matchMedia("(prefers-color-scheme: dark)").matches) {
+    root.dataset.theme = "dark";
+    document.querySelector('meta[name="theme-color"]').content = "#151517";
+  }
+</script>

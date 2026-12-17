@@ -1,0 +1,77 @@
+---
+import LanguagePicker from "../../components/LanguagePicker.astro";
+import AdminLayout from "../../layouts/AdminLayout.astro";
+import { canAddAdmin, getAdminProfile } from "../../lib/admin-auth";
+import { adminTranslator } from "../../lib/admin-language";
+const t = adminTranslator(Astro.locals.adminLanguage);
+
+const admin = await Astro.session?.get("admin");
+const account = [
+  ...((await getAdminProfile(admin)) || admin === true ? [{ path: "akun", title: "Akun saya", detail: "Username, email, dan kata sandi" }] : []),
+  ...(canAddAdmin(admin) ? [{ path: "admin-baru", title: "Tambah admin", detail: "Buat akun untuk pengelola lain" }] : []),
+];
+const sections = [
+  { title: "Akun admin", id: "akun", items: account },
+  { title: "Preferensi", id: "bahasa", items: [], language: true },
+  { title: "Toko", items: [
+    { path: "kontak", title: "Pemesanan dan lokasi", detail: "WhatsApp, Tokopedia, Shopee, dan peta toko" },
+    { path: "tampilan", title: "Tampilan halaman toko", detail: "Beranda, Katalog, Tentang Kami, dan Kontak" },
+    { path: "barang-pilihan", title: "Barang pilihan beranda", detail: "Sematkan hingga tiga barang" },
+  ] },
+  { title: "Data lama", importOnly: true, items: [{ path: "impor", title: "Impor data lama", detail: "Salin data dari browser ke database" }] },
+];
+---
+<AdminLayout title={t("Pengaturan | Admin Aesluxindo")} activeMenu="pengaturan">
+  <div class="container settings-editor">
+    <header class="settings-page-title"><h1>{t("Pengaturan")}</h1></header>
+    <nav class="settings-groups" aria-label={t("Pengaturan admin")}>
+      {sections.filter(({ items, language }) => items.length || language).map(({ title, id, items, importOnly, language }) => (
+        <section id={id} data-import-settings={importOnly ? "" : undefined} hidden={importOnly}>
+          <h2>{t(title)}</h2>
+          <div class="panel-section setting-list">
+            {language && <div class="setting-language" data-tour-target="language"><LanguagePicker id="admin-language" returnTo="/admin/pengaturan" /></div>}
+            {items.map(({ path, title: label, detail }) => (
+              <a class="setting-row" href={`/admin/pengaturan/${path}`}>
+                <span><strong>{t(label)}</strong>{detail && <small>{t(detail)}</small>}</span>
+                <span aria-hidden="true">›</span>
+              </a>
+            ))}
+          </div>
+        </section>
+      ))}
+    </nav>
+  </div>
+</AdminLayout>
+
+<style>
+  .settings-groups { display: grid; gap: 17px; max-width: 760px; margin-top: 19px; }
+  .settings-groups h2 { margin: 0 0 7px 2px; color: var(--green-soft); font-size: 14px; }
+  .setting-list { display: grid; overflow: hidden; }
+  .setting-language { padding: 13px clamp(16px, 3vw, 24px); }
+  #akun, #bahasa { scroll-margin-block-start: 83px; }
+  .setting-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 18px; align-items: center; min-height: 69px; padding: 13px clamp(16px, 3vw, 24px); color: var(--green); text-decoration: none; }
+  .setting-row + .setting-row { border-top: 1px solid var(--green-border); }
+  .setting-row:hover { background: var(--admin-surface-hover); }
+  .setting-row:focus-visible { outline-offset: -4px; }
+  .setting-row strong, .setting-row small { display: block; }
+  .setting-row small { color: var(--green-soft); font-size: 13px; }
+  .setting-row > span:last-child { font-size: 23px; line-height: 1; }
+</style>
+
+<script>
+  import { feedbackKey } from "../../data/feedback";
+  const legacyLink = document.querySelector<HTMLElement>("[data-import-settings]");
+  try {
+    if (legacyLink && (localStorage.getItem("motoreka-products") || localStorage.getItem(feedbackKey))) legacyLink.hidden = false;
+  } catch {
+    // Browser storage may be unavailable.
+  }
+
+  const oldDestination: Record<string, string> = {
+    "#akun-admin": "/admin/pengaturan/akun",
+    "#kata-sandi": "/admin/pengaturan/akun#kata-sandi",
+    "#kontak-toko": "/admin/pengaturan/kontak",
+  };
+  const destination = oldDestination[window.location.hash];
+  if (destination) window.location.replace(destination);
+</script>

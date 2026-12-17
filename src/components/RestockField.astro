@@ -1,0 +1,16 @@
+---
+import { defaultMinStock, maxStock } from "../lib/stock";
+import { adminTranslator } from "../lib/admin-language";
+const t = adminTranslator(Astro.locals.adminLanguage);
+---
+<div class="restock-field">
+  <label for="restock-threshold">{t("Batas restok (unit)")}</label>
+  <input id="restock-threshold" name="minStock" type="number" min="0" max={maxStock} step="1" value={defaultMinStock} required aria-describedby="restock-help" />
+  <small id="restock-help">{t("Peringatan muncul saat stok menyentuh batas ini atau turun di bawahnya.")}</small>
+</div>
+<style>
+  .restock-field { display: grid; align-content: start; gap: 6px; min-width: 0; }
+  label { font-size: 14px; }
+  input { width: 100%; }
+  small { display: block; color: var(--green-soft); line-height: 1.5; }
+</style>

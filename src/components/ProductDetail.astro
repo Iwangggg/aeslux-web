@@ -1,0 +1,178 @@
+---
+import { holdMinutes } from "../lib/orders";
+import { storeContent } from "../lib/landing";
+import WhatsappAdmins from "./WhatsappAdmins.astro";
+import Icon from "./Icon.astro";
+import { getContact, marketplaces } from "../lib/site-contact";
+
+const { canEdit = false } = Astro.props;
+const contact = await getContact();
+import { adminTranslator } from "../lib/admin-language";
+const t = adminTranslator(Astro.locals.adminLanguage);
+const copy = await storeContent("katalog");
+const available = marketplaces.filter(({ key }) => contact[key]);
+const unlinked = marketplaces.filter(({ key }) => !contact[key]);
+---
+
+<dialog id="productDetailBackdrop" class="detail-backdrop" aria-labelledby="detailName">
+  <div class="detail-card" id="productDetailView">
+    <header class="detail-meta">
+      <span id="detailCategory"></span>
+      <span id="detailCode"></span>
+      <button type="button" id="closeDetailCard" class="detail-close" aria-label={t("Tutup")}>×</button>
+    </header>
+    <div class="detail-media">
+      <img id="detailImage" alt="" hidden />
+      <span id="detailImagePlaceholder">{t("Foto belum tersedia")}</span>
+    </div>
+    <div class="detail-content">
+      <h3 id="detailName"></h3>
+      <strong id="detailPrice" class="detail-price"></strong>
+      <p id="detailDescription" class="detail-desc"></p>
+      <p id="detailStockInfo" class="detail-stock"></p>
+      <button id="openOrderChannels" type="button" class="btn btn-primary" data-order={t(copy.orderButton)} data-stock={t(copy.stockButton)}>{t(copy.orderButton)}</button>
+      {canEdit && <a id="detailEditButton" class="btn btn-outline detail-edit-btn" href="/admin/barang">{t("Edit Barang")}</a>}
+    </div>
+  </div>
+
+  <div id="orderChannelsDialog" class="order-dialog" hidden>
+    <header class="order-header">
+      <div>
+        <h2 id="orderTitle" data-order={t(copy.orderTitle)} data-stock={t(copy.stockTitle)}>{t(copy.orderTitle)}</h2>
+        <p id="orderProduct"></p>
+      </div>
+      <button type="button" class="detail-close" id="closeOrderChannels" aria-label={t("Kembali ke detail produk")}>×</button>
+    </header>
+    <div class="order-options" id="orderRequestFields">
+      <label id="orderReferenceLabel" class="qty-label">
+        <span>{t(copy.buyerLabel)}</span>
+        <input type="text" id="orderReference" autocomplete="name" maxlength="120" placeholder={t(copy.buyerPlaceholder)} required />
+      </label>
+      <label class="qty-label">
+        <span>{t(copy.quantityLabel)}</span>
+        <input type="number" id="detailQty" min="1" value="1" required />
+      </label>
+      <div id="orderEstimate" class="order-note">
+        <p id="orderSubtotal" hidden><span>{t("Subtotal barang")}</span><strong id="orderSubtotalAmount"></strong></p>
+        <p>{t("Stok ditahan {count} menit setelah permintaan tercatat.", { count: holdMinutes })}</p>
+        <p>{t("Cek total dan ongkir sebelum membayar.")}</p>
+      </div>
+      <button type="button" id="detailWaButton" class="btn btn-green order-option">
+        <Icon name="chat" /> <span>WhatsApp</span> <Icon name="arrow" size={17} />
+      </button>
+      {available.map(({ key, label, icon }) => (
+        <a class="btn btn-outline order-option" href={contact[key]} data-marketplace data-channel={label}>
+          <img class="marketplace-icon" src={icon} width="24" height="24" alt="" />
+          <span>{label}</span><Icon name="external" size={17} />
+        </a>
+      ))}
+      {unlinked.length > 0 && (
+        <div class="unlinked-marketplaces" data-marketplace>
+          {unlinked.map(({ label, icon }) => <img class="marketplace-icon" src={icon} width="24" height="24" alt={t("{channel} belum aktif", { channel: label })} />)}
+        </div>
+      )}
+    </div>
+    <div id="orderWhatsappAdmins" hidden>
+      <p class="order-note" id="orderAdminNote">{t("Pilih admin untuk mencatat permintaan dan menyiapkan pesan WhatsApp.")}</p>
+      <WhatsappAdmins contact={contact} ordering />
+    </div>
+    <div class="order-options order-result" id="orderResult" hidden>
+      <p id="orderResultText" role="status"></p>
+      <a id="orderFollowUp" class="btn btn-green" href="/">{t("Lanjutkan Pesanan")}</a>
+      <button id="switchWhatsappAdmin" class="btn btn-outline" type="button" hidden>{t("Pilih admin WhatsApp lain")}</button>
+    </div>
+  </div>
+</dialog>
+
+<style>
+  .detail-card {
+    display: grid;
+    grid-template: "photo meta" auto "photo info" 1fr / minmax(0, .95fr) minmax(0, 1.05fr);
+    width: min(46.25rem, 100%);
+  }
+  .detail-meta {
+    grid-area: meta;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, max-content) 2.75rem;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.625rem 1rem 0.625rem 1.5rem;
+    border-bottom: 1px solid var(--green-border);
+    color: var(--green-soft);
+    font-size: 0.75rem;
+    line-height: 1.4;
+    text-transform: uppercase;
+    overflow-wrap: anywhere;
+  }
+  #detailCode { max-width: clamp(5.5rem, 14vw, 8.5rem); color: var(--green); font-weight: 750; }
+  .detail-close {
+    display: grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    padding: 0;
+    border: 1px solid var(--green-border);
+    font-size: 1.4375rem;
+    line-height: 1;
+    cursor: pointer;
+  }
+  .detail-close:hover { border-color: var(--green); }
+  .detail-media { grid-area: photo; display: grid; place-items: center; position: relative; min-height: 20rem; }
+  #detailImagePlaceholder { color: var(--green-soft); font-size: .875rem; }
+  .detail-media img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .detail-content {
+    grid-area: info;
+    display: flex;
+    flex-direction: column;
+    padding: 1.375rem 1.5rem 1.625rem;
+    overflow-wrap: anywhere;
+  }
+  .detail-content h3 { font-size: clamp(1.375rem, 3vw, 1.8125rem); margin-bottom: 0.4375rem; text-wrap: initial; }
+  .detail-price { font-size: 1.125rem; margin-bottom: 0.75rem; }
+  .detail-desc { font-size: 0.9375rem; color: var(--green-soft); margin-bottom: 1.0625rem; }
+  .detail-stock { margin-block: auto 0.875rem; padding-top: 0.75rem; border-top: 1px solid var(--green-border); }
+  .qty-label span { display: block; margin-bottom: 0.25rem; color: var(--green-soft); font-size: 0.8125rem; }
+  .qty-label input { color: var(--green); }
+  #detailQty { width: 5.625rem; }
+  #orderReference { width: 100%; }
+  .detail-stock { color: var(--green-soft); font-size: 0.8125rem; }
+  .detail-edit-btn { margin-top: 0.5rem; }
+
+  .order-dialog {
+    width: min(26.25rem, 100%);
+    max-height: calc(100dvh - 2.25rem);
+    overflow: auto;
+    padding: clamp(1rem, 4vw, 1.5rem);
+    border: 1px solid var(--green-border);
+    border-radius: 1.5rem;
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: 0 1.5rem 4.375rem #0b251a55;
+  }
+  .order-dialog:not([hidden]) { animation: order-appear .2s ease-out; }
+  @keyframes order-appear { from { opacity: 0; transform: translateY(0.4375rem); } }
+  .order-header { display: flex; gap: 0.75rem; align-items: flex-start; justify-content: space-between; margin-bottom: 0.9375rem; }
+  .order-header h2 { font-size: clamp(1.3125rem, 5vw, 1.625rem); }
+  .order-header p { margin-top: 0.3125rem; color: var(--green-soft); font-size: 0.875rem; overflow-wrap: anywhere; }
+  .detail-close { flex: none; }
+  .order-options { display: grid; gap: 0.5rem; }
+  .unlinked-marketplaces { display: flex; justify-content: center; gap: 0.875rem; padding-top: 0.3125rem; opacity: .55; }
+  .order-note { color: var(--green-soft); font-size: .85rem; line-height: 1.55; }
+  #orderEstimate { padding: 0.625rem 0.75rem; margin-bottom: 0.1875rem; background: var(--surface-soft); border-radius: 0.6875rem; }
+  #orderSubtotal { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.25rem 0.75rem; margin-bottom: 0.3125rem; color: var(--green); }
+  #orderAdminNote { margin-bottom: 0.625rem; }
+  .order-option { display: grid; grid-template-columns: 1.5rem 1fr 1.0625rem; text-align: start; border-radius: 0.875rem; }
+  .marketplace-icon { display: block; width: 1.5rem; height: 1.5rem; border-radius: 0.375rem; }
+  .qty-label { margin-bottom: 0.25rem; }
+  .order-result { padding: 0.875rem; border-radius: 0.9375rem; background: var(--surface-soft); gap: 0.75rem; }
+  .order-dialog[data-sending] .order-option { opacity: .6; pointer-events: none; }
+  @media (prefers-reduced-motion: reduce) { .order-dialog:not([hidden]) { animation: none; } }
+
+  @media (max-width: 680px) {
+    .detail-card { grid-template: "meta" auto "photo" auto "info" 1fr / minmax(0, 1fr); }
+    .detail-meta { position: sticky; top: 0; z-index: 1; background: var(--surface); }
+    .detail-meta { padding-inline: 0.9375rem 0.625rem; }
+    .detail-media { min-height: 0; height: clamp(8rem, 26dvh, 14.375rem); }
+    .detail-content { padding: 1rem; }
+  }
+</style>

@@ -1,0 +1,67 @@
+---
+import PasswordField from "../components/PasswordField.astro";
+import AdminAccess from "../components/AdminAccess.astro";
+import { adminHome } from "../lib/save-navigation";
+import { adminUsernamePattern, canRegisterAdmin, maxAdminPasswordLength, minAdminPasswordLength, registerAdmin } from "../lib/admin-auth";
+import { checkRateLimit } from "../lib/rate-limit";
+import { adminTranslator } from "../lib/admin-language";
+const t = adminTranslator(Astro.locals.adminLanguage);
+
+Astro.response.headers.set("Cache-Control", "no-store");
+if (await Astro.session?.get("admin")) return Astro.redirect(adminHome);
+const open = await canRegisterAdmin();
+let error: string | undefined;
+let username = "";
+let email = "";
+
+if (Astro.request.method === "POST") {
+  if (!open) {
+    Astro.response.status = 403;
+  } else if (!checkRateLimit(`register:${Astro.clientAddress}`, 5, 15 * 60_000)) {
+    Astro.response.status = 429;
+    Astro.response.headers.set("Retry-After", "900");
+    error = "Terlalu banyak percobaan pendaftaran. Coba lagi dalam 15 menit.";
+  } else {
+    const form = await Astro.request.formData();
+    username = String(form.get("username") ?? "").trim().slice(0, 41);
+    email = String(form.get("email") ?? "").trim().slice(0, 255);
+    error = await registerAdmin(username, email, String(form.get("password") ?? ""), String(form.get("invite") ?? "").trim());
+    if (!error) {
+      Astro.session?.set("loginNotice", "registered");
+      return Astro.redirect("/login", 303);
+    }
+    Astro.response.status = 400;
+  }
+}
+---
+<AdminAccess title={t("Daftar Pengelola | Aesluxindo")} heading={t("Daftar Pengelola")} description={t("Buat akun pengelola Aesluxindo dengan kode undangan.")}>
+  {open ? (
+    <form method="post" action="/daftar" autocomplete="on">
+      {error && <p class="auth-message" id="signup-error" role="alert">{t(error)}</p>}
+      <label for="username">{t("Username")}</label>
+      <input id="username" name="username" value={username} autocomplete="username" autocapitalize="none" spellcheck="false" required pattern={adminUsernamePattern} minlength="3" maxlength="40" aria-describedby="username-help" />
+      <p id="username-help" class="auth-info">{t("3–40 karakter. Gunakan huruf, angka, titik, garis bawah, atau tanda hubung.")}</p>
+      <label for="email">{t("Email admin")}</label>
+      <input id="email" name="email" type="email" value={email} autocomplete="email" autocapitalize="none" spellcheck="false" required maxlength="254" aria-describedby="email-help" />
+      <p id="email-help" class="auth-info">{t("Gunakan email untuk menerima konfirmasi pendaftaran dan perubahan akun.")}</p>
+      <label for="password">{t("Kata sandi")}</label>
+      <PasswordField id="password" name="password" autocomplete="new-password" autocapitalize="none" spellcheck="false" required minlength={minAdminPasswordLength} maxlength={maxAdminPasswordLength} aria-describedby="password-help" />
+      <p id="password-help" class="auth-info">{t("Minimal")} {minAdminPasswordLength} {t("karakter.")}</p>
+      <label for="invite">{t("Kode undangan")}</label>
+      <input id="invite" name="invite" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" required maxlength="240" />
+      <button class="btn btn-primary" type="submit">{t("Daftar Pengelola")}</button>
+    </form>
+  ) : (
+    <p class="auth-info auth-links">{t("Pendaftaran sedang ditutup. Jika sudah punya akun, kamu bisa langsung masuk.")}</p>
+  )}
+  <div class="auth-links"><a class="text-link" href="/login">{t("← Masuk Pengelola")}</a></div>
+</AdminAccess>
+
+<script>
+  const invitation = new URLSearchParams(window.location.hash.slice(1)).get("undangan");
+  const input = document.querySelector<HTMLInputElement>("#invite");
+  if (invitation && input && invitation.length <= input.maxLength) {
+    input.value = invitation;
+    window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+  }
+</script>

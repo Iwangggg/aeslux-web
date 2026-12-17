@@ -1,0 +1,8 @@
+---
+import { languages, type AdminLanguage } from "../lib/languages";
+
+const { current = "id" } = Astro.props as { current?: AdminLanguage };
+---
+{Object.entries(languages).map(([code, label]) => (
+  <option value={code} lang={code} dir="auto" selected={current === code}>{label}</option>
+))}

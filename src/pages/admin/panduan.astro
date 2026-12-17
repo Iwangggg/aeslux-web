@@ -1,0 +1,35 @@
+---
+import AdminLayout from "../../layouts/AdminLayout.astro";
+import { adminTranslator } from "../../lib/admin-language";
+
+const t = adminTranslator(Astro.locals.adminLanguage);
+const features = [
+  { title: "Daftar Barang", text: "Tambahkan barang dan foto untuk katalog. Pilih Edit jika harga atau deskripsi berubah.", href: "/admin/barang" },
+  { title: "Pesanan", text: "Buka Pesanan Masuk lewat lonceng. Simpan bukti bayar, setujui pembayaran, lalu catat pengiriman dan penerimaan.", href: "/admin/pesanan" },
+  { title: "Pemantauan Stok", text: "Perbarui stok fisik dari sini. Lonceng menampilkan barang yang habis atau perlu direstok.", href: "/admin/stok" },
+  { title: "Rekap Toko", text: "Di Daftar Barang, pilih Unduh Rekap Toko, lalu pilih PDF atau Excel.", href: "/admin/barang" },
+  { title: "Pengaturan", text: "Ubah akun, bahasa, tautan pemesanan, dan tampilan toko.", href: "/admin/pengaturan" },
+];
+---
+<AdminLayout title={t("Panduan Admin")}>
+  <div class="container settings-editor">
+    <h1>{t("Panduan Admin")}</h1>
+    <p>{t("Pilih fitur yang ingin kamu gunakan.")}</p>
+    <ol class="guide-list">
+      {features.map(({ title, text, href }) => (
+        <li class="panel-section">
+          <h2><a href={href}>{t(title)}</a></h2>
+          <p>{t(text)}</p>
+        </li>
+      ))}
+    </ol>
+  </div>
+</AdminLayout>
+
+<style>
+  .guide-list { list-style: none; display: grid; gap: 10px; max-width: 760px; margin-top: 18px; padding: 0; }
+  li { padding: 13px clamp(14px, 3vw, 22px); }
+  li h2 { font-size: 1.05rem; }
+  li h2 a { display: inline-flex; align-items: center; min-height: 44px; color: var(--green); text-underline-offset: .2em; }
+  li p { color: var(--green-soft); }
+</style>

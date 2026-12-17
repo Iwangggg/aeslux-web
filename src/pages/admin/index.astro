@@ -1,0 +1,5 @@
+---
+import { adminHome } from "../../lib/save-navigation";
+const reviewPage = Astro.url.searchParams.get("ulasan");
+return Astro.redirect(reviewPage ? "/admin/ulasan?" + new URLSearchParams({ halaman: reviewPage }) : adminHome);
+---

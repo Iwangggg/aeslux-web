@@ -1,0 +1,328 @@
+---
+import Icon from "./Icon.astro";
+import { adminTranslator } from "../lib/admin-language";
+
+interface Props {
+  inputId: string;
+  crop?: "original" | "square" | "wide";
+}
+const { inputId, crop = "original" } = Astro.props;
+const t = adminTranslator(Astro.locals.adminLanguage);
+const modes = [
+  { id: "crop", label: "Potong", icon: "crop" },
+  { id: "adjust", label: "Sesuaikan", icon: "settings" },
+  { id: "filter", label: "Filter", icon: "filters" },
+] as const;
+const adjustments = [
+  { name: "angle", label: "Kemiringan", value: "0°", less: "Miringkan ke kiri", more: "Miringkan ke kanan" },
+  { name: "brightness", label: "Kecerahan", value: "100%", less: "Kurangi kecerahan", more: "Tambah kecerahan" },
+  { name: "saturation", label: "Warna", value: "100%", less: "Kurangi intensitas warna", more: "Tambah intensitas warna" },
+];
+const handles = [
+  { id: "nw", x: -1, y: -1, label: "Sudut kiri atas" },
+  { id: "n", x: 0, y: -1, label: "Tepi atas" },
+  { id: "ne", x: 1, y: -1, label: "Sudut kanan atas" },
+  { id: "w", x: -1, y: 0, label: "Tepi kiri" },
+  { id: "e", x: 1, y: 0, label: "Tepi kanan" },
+  { id: "sw", x: -1, y: 1, label: "Sudut kiri bawah" },
+  { id: "s", x: 0, y: 1, label: "Tepi bawah" },
+  { id: "se", x: 1, y: 1, label: "Sudut kanan bawah" },
+];
+const presets = [
+  { id: "neutral", label: "Asli" },
+  { id: "bright", label: "Cerah" },
+  { id: "soft", label: "Lembut" },
+  { id: "mono", label: "Hitam Putih" },
+];
+---
+<div class="photo-editor" data-photo-editor={inputId} data-crop={crop}>
+  <button type="button" class="btn btn-outline edit-photo" data-edit-photo hidden>{t("Edit Foto")}</button>
+  <p class="form-error" data-photo-error role="alert" hidden></p>
+  <dialog class="admin-dialog photo-dialog" aria-labelledby={`${inputId}-editor-title`}>
+    <header class="photo-header">
+      <h2 id={`${inputId}-editor-title`}>{t("Edit Foto")}</h2>
+      <button type="button" class="photo-cancel" data-photo-cancel autofocus>{t("Batal")}</button>
+    </header>
+    <div class="photo-workspace">
+      <div class="photo-stage">
+        <div class:list={["photo-frame", { "photo-frame-avatar": crop === "square" }]} data-photo-frame data-cropping>
+          <canvas data-photo-preview role="img" aria-label={t("Pratinjau foto yang diedit")}></canvas>
+          <div class="photo-mask" aria-hidden="true"></div>
+          <div class="photo-selection" role="group" aria-label={t("Bingkai potong")} data-photo-selection>
+            <button type="button" class="photo-move" data-crop-x="0" data-crop-y="0" aria-label={t("Pindahkan bingkai potong")}></button>
+            {handles.map(({ id, x, y, label }) => (
+              <button type="button" class={`photo-handle photo-handle-${id}`} data-crop-x={x} data-crop-y={y} aria-label={t(label)}></button>
+            ))}
+          </div>
+        </div>
+      </div>
+      <div class="photo-toolkit">
+        <div class="photo-tabs" role="tablist" aria-label={t("Alat edit foto")}>
+          {modes.map(({ id, label, icon }, index) => (
+            <button type="button" role="tab" id={`${inputId}-tab-${id}`} aria-controls={`${inputId}-panel-${id}`}
+              aria-selected={index === 0 ? "true" : "false"} tabindex={index === 0 ? 0 : -1} data-photo-tab={id}>
+              <Icon name={icon} size={18} />
+              <span>{t(label)}</span>
+            </button>
+          ))}
+        </div>
+
+        <div class="photo-panels">
+          <div class="photo-panel" role="tabpanel" id={`${inputId}-panel-crop`} aria-labelledby={`${inputId}-tab-crop`}>
+            <div class="photo-crop-bar">
+              <button type="button" class="photo-tool photo-rotate" data-photo-rotate>
+                <Icon name="rotate" size={18} />
+                {t("Putar 90°")}
+              </button>
+              {crop !== "square" && (
+                <label class="photo-ratio">
+                  <span>{t("Bentuk potongan")}</span>
+                  <select data-photo-crop>
+                    <option value="original" selected={crop === "original"}>{t("Bebas")}</option>
+                    <option value="square">{t("Persegi")}</option>
+                    <option value="wide" selected={crop === "wide"}>{t("Lebar")}</option>
+                  </select>
+                </label>
+              )}
+            </div>
+            <p class="photo-tip">{t("Tarik sudut atau tepi bingkai untuk memotong foto.")}</p>
+          </div>
+
+          <div class="photo-panel" role="tabpanel" id={`${inputId}-panel-adjust`} aria-labelledby={`${inputId}-tab-adjust`} inert>
+            {adjustments.map(({ name, label, value, less, more }) => (
+              <div class="photo-adjustment">
+                <span>{t(label)}</span>
+                <div class="photo-stepper">
+                  <button type="button" class="photo-tool" data-photo-adjust={name} data-delta="-1" aria-label={t(less)}>−</button>
+                  <output data-photo-value={name} aria-label={t(label)}>{value}</output>
+                  <button type="button" class="photo-tool" data-photo-adjust={name} data-delta="1" aria-label={t(more)}>+</button>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div class="photo-panel photo-filters" role="tabpanel" id={`${inputId}-panel-filter`} aria-labelledby={`${inputId}-tab-filter`} inert>
+            {presets.map(({ id, label }, index) => (
+              <button type="button" class="photo-tool photo-preset" data-photo-filter={id} aria-pressed={index === 0 ? "true" : "false"}>
+                <canvas width="104" height="70" aria-hidden="true"></canvas>
+                <span>{t(label)}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+    <p class="form-error photo-export-error" data-editor-error role="alert" hidden></p>
+    <footer class="photo-footer">
+      <button type="button" class="btn btn-outline" data-photo-reset>{t("Atur Ulang")}</button>
+      <button type="button" class="btn btn-primary" data-photo-apply>{t("Gunakan Foto")}</button>
+    </footer>
+  </dialog>
+</div>
+
+<style>
+  .edit-photo { min-height: 2.75rem; margin-block: .35rem .7rem; }
+  .photo-dialog {
+    width: min(52rem, calc(100% - 1.25rem));
+    max-height: calc(100vh - 1.25rem);
+    max-height: calc(100dvh - 1.25rem);
+    padding: 0;
+    overflow: auto;
+    animation: none;
+  }
+  .photo-dialog[open] { display: flex; flex-direction: column; animation: none; }
+  .photo-header, .photo-footer {
+    flex: none;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem;
+    padding: .65rem clamp(.65rem, 2vw, 1.15rem);
+  }
+  .photo-header { justify-content: space-between; border-bottom: 1px solid var(--green-border); }
+  .photo-header h2 { margin: 0; font-size: 1.32rem; line-height: 1.2; }
+  .photo-cancel {
+    padding-inline: .6rem;
+    border: 0;
+    border-radius: .45rem;
+    background: transparent;
+    color: var(--green);
+    font: inherit;
+    font-weight: 700;
+    min-height: 2.75rem;
+    cursor: pointer;
+  }
+  .photo-cancel:hover { background: var(--admin-surface-hover); }
+  .photo-workspace {
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    display: grid;
+    align-items: start;
+    gap: .8rem;
+    padding: .8rem clamp(.65rem, 2vw, 1.15rem);
+    scrollbar-width: thin;
+  }
+  .photo-stage {
+    min-width: 0;
+    display: grid;
+    place-items: center;
+    height: clamp(8rem, 32vh, 18rem);
+    height: clamp(8rem, 32dvh, 18rem);
+    padding: 1.25rem;
+    border: 1px solid var(--green-border);
+    border-radius: .85rem;
+    background: var(--admin-surface-soft);
+  }
+  .photo-frame {
+    position: relative;
+    max-width: 100%;
+    max-height: 100%;
+    --cut-left: 0%;
+    --cut-top: 0%;
+    --cut-width: 100%;
+    --cut-height: 100%;
+  }
+  .photo-frame canvas { display: block; width: auto; height: auto; max-width: 100%; max-height: calc(clamp(8rem, 32dvh, 18rem) - 2.65rem); }
+  .photo-frame-avatar:not([data-cropping]) canvas { border-radius: 50%; }
+  .photo-frame:not([data-cropping]) :is(.photo-mask, .photo-selection) { display: none; }
+  .photo-mask {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+  }
+  .photo-mask::before, .photo-selection {
+    position: absolute;
+    left: var(--cut-left);
+    top: var(--cut-top);
+    width: var(--cut-width);
+    height: var(--cut-height);
+  }
+  .photo-mask::before { content: ""; box-shadow: 0 0 0 100vmax #0719109c; }
+  .photo-selection {
+    border: 1px solid #e2ffea;
+    box-shadow: 0 0 0 1px #102c23a6;
+    background:
+      linear-gradient(to right, transparent calc(33.33% - .5px), #ffffffa0 33.33%, transparent calc(33.33% + .5px), transparent calc(66.67% - .5px), #ffffffa0 66.67%, transparent calc(66.67% + .5px)),
+      linear-gradient(to bottom, transparent calc(33.33% - .5px), #ffffffa0 33.33%, transparent calc(33.33% + .5px), transparent calc(66.67% - .5px), #ffffffa0 66.67%, transparent calc(66.67% + .5px));
+  }
+  .photo-selection button {
+    position: absolute;
+    min-width: 0;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    touch-action: none;
+  }
+  .photo-move { inset: 0; width: 100%; height: 100%; cursor: move; }
+  .photo-handle {
+    width: min(2.5rem, 48%);
+    height: min(2.5rem, 48%);
+    display: grid;
+    place-items: center;
+    translate: -50% -50%;
+  }
+  .photo-handle::after {
+    content: "";
+    width: .85rem;
+    height: .85rem;
+    border: 2px solid #14362b;
+    border-radius: .22rem;
+    background: #d8f6e4;
+    pointer-events: none;
+  }
+  .photo-handle-nw { left: 0; top: 0; cursor: nwse-resize; }
+  .photo-handle-n { left: 50%; top: 0; cursor: ns-resize; }
+  .photo-handle-ne { left: 100%; top: 0; cursor: nesw-resize; }
+  .photo-handle-w { left: 0; top: 50%; cursor: ew-resize; }
+  .photo-handle-e { left: 100%; top: 50%; cursor: ew-resize; }
+  .photo-handle-sw { left: 0; top: 100%; cursor: nesw-resize; }
+  .photo-handle-s { left: 50%; top: 100%; cursor: ns-resize; }
+  .photo-handle-se { left: 100%; top: 100%; cursor: nwse-resize; }
+  :is(.photo-handle-n, .photo-handle-s)::after { width: 1rem; height: .48rem; }
+  :is(.photo-handle-e, .photo-handle-w)::after { width: .48rem; height: 1rem; }
+  .photo-toolkit { min-width: 0; }
+  .photo-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: .2rem;
+    padding: .25rem;
+    border: 1px solid var(--green-border);
+    border-radius: .75rem;
+    background: var(--admin-surface-soft);
+  }
+  .photo-tabs button, .photo-tool {
+    min-height: 2.75rem;
+    border: 1px solid transparent;
+    border-radius: .5rem;
+    background: transparent;
+    color: var(--green);
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .photo-tabs button { display: grid; place-items: center; align-content: center; gap: .13rem; padding: .32rem .15rem; font-size: .78rem; line-height: 1.2; }
+  .photo-tabs button[aria-selected="true"], .photo-preset[aria-pressed="true"] {
+    border-color: var(--green);
+    background: var(--admin-surface-hover);
+  }
+  .photo-tabs button:hover, .photo-tool:not([aria-disabled="true"]):hover { background: var(--admin-surface-hover); }
+  .photo-panels { display: grid; margin-top: .35rem; }
+  .photo-panel { grid-area: 1 / 1; align-self: start; min-width: 0; }
+  /* Reserve the same workspace when switching between tools. */
+  .photo-panel[inert] { visibility: hidden; }
+  .photo-crop-bar, .photo-adjustment {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: .35rem .7rem;
+    padding-block: .43rem;
+    border-bottom: 1px solid var(--green-border);
+    font-size: .87rem;
+  }
+  .photo-tool { border-color: var(--green-border); background: var(--admin-surface); }
+  .photo-tool[aria-disabled="true"] { color: var(--green-soft); opacity: .55; cursor: default; }
+  .photo-rotate { display: inline-flex; align-items: center; gap: .35rem; padding-inline: .6rem; }
+  .photo-ratio { display: flex; flex-direction: column; gap: .15rem; }
+  .photo-ratio span { color: var(--green-soft); font-size: .73rem; }
+  .photo-ratio select { min-height: 2.75rem; padding: .35rem 1.65rem .35rem .5rem; font-size: inherit; }
+  .photo-stepper { display: flex; align-items: center; flex-wrap: wrap; gap: .22rem; }
+  .photo-stepper button {
+    width: 2.75rem;
+    padding: 0;
+    font-size: 1.14rem;
+    line-height: 1;
+  }
+  .photo-stepper output { min-width: 2.75rem; text-align: center; font-variant-numeric: tabular-nums; color: var(--green); font-weight: 700; }
+  .photo-tip { margin: .53rem 0 0; color: var(--green-soft); font-size: .78rem; }
+  .photo-filters {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: .35rem;
+    padding-top: .3rem;
+  }
+  .photo-preset { align-content: start; display: grid; gap: .3rem; padding: .3rem; text-align: center; font-size: .82rem; line-height: 1.25; }
+  .photo-preset canvas { display: block; width: 100%; height: auto; aspect-ratio: 104 / 70; border-radius: .28rem; }
+  .photo-export-error { margin: .2rem 1rem; }
+  .photo-footer { justify-content: space-between; border-top: 1px solid var(--green-border); }
+  .photo-footer button { min-height: 2.75rem; padding: .48rem .8rem; font-size: .85rem; }
+  @media (min-width: 760px) {
+    .photo-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+    .photo-workspace { grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); gap: 1rem; }
+    .photo-stage { height: clamp(9rem, 49dvh, 22rem); }
+    .photo-frame canvas { max-height: calc(clamp(9rem, 49dvh, 22rem) - 2.65rem); }
+  }
+</style>
+
+<script>
+  import { bindPhotoEditor } from "../lib/photo-editor";
+  import { bindAutoWebPUpload } from "../lib/webp-upload";
+  document.querySelectorAll<HTMLElement>("[data-photo-editor]").forEach((editor) => {
+    const inputId = editor.dataset.photoEditor;
+    if (inputId) bindAutoWebPUpload(document.getElementById(inputId) as HTMLInputElement | null);
+    bindPhotoEditor(editor);
+  });
+</script>

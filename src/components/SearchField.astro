@@ -1,0 +1,38 @@
+---
+import Icon from "./Icon.astro";
+import { adminTranslator } from "../lib/admin-language";
+
+interface Props {
+  id: string;
+  name?: string;
+  value?: string;
+  placeholder?: string;
+  label?: string;
+}
+const { id, name, value, placeholder, label } = Astro.props;
+const t = adminTranslator(Astro.locals.adminLanguage);
+---
+<div class="search-field">
+  <input type="search" id={id} name={name} value={value} placeholder={placeholder} aria-label={label} maxlength="120" enterkeyhint="search" />
+  <button type="submit" class="search-submit" aria-label={t("Cari")} title={t("Cari")}><Icon name="search" size={20} /></button>
+</div>
+
+<style>
+  .search-field { position: relative; display: grid; width: 100%; }
+  .search-field input { width: 100%; min-height: 3rem; padding-inline-end: 3.3125rem; }
+  .search-submit {
+    position: absolute;
+    inset-block: 2px;
+    inset-inline-end: 2px;
+    display: grid;
+    place-items: center;
+    width: 2.75rem;
+    padding: 0;
+    border: 0;
+    border-radius: 0.625rem;
+    color: var(--green);
+    background: transparent;
+  }
+  .search-submit:hover { background: var(--surface-hover); }
+  .search-submit:focus-visible { outline-offset: -0.1875rem; }
+</style>
