@@ -1,4 +1,4 @@
-import { getLegacyContact, getSetting, inDemoDatabase, setSetting } from "#aeslux-database";
+import { getSetting, setSetting } from "#aeslux-database";
 
 import { marketplaces } from "./sales-channels";
 
@@ -19,7 +19,7 @@ const defaults = {
 };
 
 export async function getContact(): Promise<typeof defaults> {
-  const raw = getSetting("contact") ?? (inDemoDatabase() ? undefined : await getLegacyContact());
+  const raw = await getSetting("contact");
   const saved: Partial<typeof defaults> = raw ? JSON.parse(raw) : {};
   return {
     whatsapp: saved.whatsapp ?? defaults.whatsapp,
@@ -74,7 +74,7 @@ export async function saveContact(form: FormData) {
     contact[key] = value;
   }
 
-  setSetting("contact", JSON.stringify({ ...contact, whatsapp, whatsapp2, address, mapsUrl }));
+  await setSetting("contact", JSON.stringify({ ...contact, whatsapp, whatsapp2, address, mapsUrl }));
 }
 
 export function whatsappHref(number: string, message = "Halo Aesluxindo, saya ingin bertanya tentang suku cadang.") {

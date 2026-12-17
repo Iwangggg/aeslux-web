@@ -9,7 +9,7 @@ const { canEdit = false } = Astro.props;
 const contact = await getContact();
 import { adminTranslator } from "../lib/admin-language";
 const t = adminTranslator(Astro.locals.adminLanguage);
-const copy = storeContent("katalog");
+const copy = await storeContent("katalog");
 const available = marketplaces.filter(({ key }) => contact[key]);
 const unlinked = marketplaces.filter(({ key }) => !contact[key]);
 ---

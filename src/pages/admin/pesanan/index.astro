@@ -8,7 +8,7 @@ const t = adminTranslator(Astro.locals.adminLanguage);
 
 const context = readOrderList(Astro.url.searchParams);
 const { filter, query } = context;
-const orders = listOrders(context);
+const orders = await listOrders(context);
 const pageLink = (page: number) => orderListHref({ ...context, page });
 ---
 <AdminLayout title={t("Pesanan | Admin Aesluxindo")} activeMenu="pesanan">

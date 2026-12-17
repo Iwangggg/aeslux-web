@@ -1,12 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { defaultProducts } from "../data/default-products";
 import { catalogTransaction, database } from "#aeslux-database";
-import { reservedStockSql } from "./catalog-database";
+import { nowMsSql, reservedStockSql } from "./catalog-database";
 import { defaultMinStock, maxStock } from "./stock";
 
 import { maxPhotoBytes } from "./photo-limits";
 const fields = `id, name, category, price, stock, min_stock AS minStock, description, revision,
-  CASE WHEN image_bytes IS NULL THEN image_url ELSE '/api/photos/' || id || '?v=' || revision END AS image`;
+  CASE WHEN image_bytes IS NULL THEN image_url ELSE CONCAT('/api/photos/', id, '?v=', revision) END AS image`;
 
 type Product = {
   id: string;
@@ -24,50 +24,58 @@ export class ProductError extends Error {
   constructor(message: string, readonly status = 400) { super(message); }
 }
 
-export function listProducts(availability = false, featured = false) {
-  const selected = availability ? fields.replace("price, stock,", `price, MAX(0, stock - (${reservedStockSql("products.position", "unixepoch() * 1000")})) AS stock,`) : fields;
+export async function listProducts(availability = false, featured = false) {
+  const selected = availability
+    ? fields.replace("price, stock,", `price, GREATEST(0, stock - (${reservedStockSql("products.position", nowMsSql)})) AS stock,`)
+    : fields;
   const sort = featured ? "COALESCE((SELECT slot FROM featured_products WHERE product_position = products.position), 4), position DESC LIMIT 6" : "position DESC";
-  return database().prepare(`SELECT ${selected} FROM products ORDER BY ${sort}`).all() as Product[];
+  const db = await database();
+  return await db.query<Product>(`SELECT ${selected} FROM products ORDER BY ${sort}`);
 }
 
 export const featuredProductSlots = [1, 2, 3] as const;
 
-export function featuredProductChoices() {
-  return database().prepare(`
+export async function featuredProductChoices() {
+  const db = await database();
+  return await db.query<{ id: string; name: string; slot: number | null }>(`
     SELECT id, name, (SELECT slot FROM featured_products WHERE product_position = products.position) AS slot
-    FROM products ORDER BY name COLLATE NOCASE, id
-  `).all() as { id: string; name: string; slot: number | null }[];
+    FROM products ORDER BY name, id
+  `);
 }
 
-export function setFeaturedProducts(ids: string[]) {
+export async function setFeaturedProducts(ids: string[]) {
   if (ids.length !== featuredProductSlots.length || ids.some((id) => id.length > 64)) {
     throw new ProductError("Pilih maksimal tiga barang untuk beranda.");
   }
 
-  catalogTransaction((db) => {
-    const productPosition = db.prepare("SELECT position FROM products WHERE id = ?");
+  await catalogTransaction(async (db) => {
     const entries = new Map<number, number>();
     for (const [index, id] of ids.entries()) {
       if (!id) continue;
-      const product = productPosition.get(id);
+      const product = await db.get<{ position: number }>("SELECT position FROM products WHERE id = ?", [id]);
       if (!product) throw new ProductError("Barang sudah berubah. Pilih kembali barangnya.", 409);
       const position = Number(product.position);
       if (entries.has(position)) throw new ProductError("Pilih barang yang berbeda di setiap posisi.");
       entries.set(position, featuredProductSlots[index]);
     }
-    db.prepare("DELETE FROM featured_products").run();
-    const insert = db.prepare("INSERT INTO featured_products (slot, product_position) VALUES (?, ?)");
-    for (const [position, slot] of entries) insert.run(slot, position);
+    await db.exec("DELETE FROM featured_products");
+    for (const [position, slot] of entries) {
+      await db.exec("INSERT INTO featured_products (slot, product_position) VALUES (?, ?)", [slot, position]);
+    }
   });
 }
 
-function findProduct(id: string) {
-  return database().prepare("SELECT " + fields + " FROM products WHERE id = ?").get(id) as Product | undefined;
+async function findProduct(id: string) {
+  const db = await database();
+  return await db.get<Product>(`SELECT ${fields} FROM products WHERE id = ?`, [id]);
 }
 
-export function getProductPhoto(id: string) {
-  return database().prepare("SELECT image_bytes AS bytes, image_type AS mime FROM products WHERE id = ? AND image_bytes IS NOT NULL").get(id) as
-    { bytes: Uint8Array; mime: string } | undefined;
+export async function getProductPhoto(id: string) {
+  const db = await database();
+  return await db.get<{ bytes: Uint8Array; mime: string }>(
+    "SELECT image_bytes AS bytes, image_type AS mime FROM products WHERE id = ? AND image_bytes IS NOT NULL",
+    [id],
+  );
 }
 
 function formText(form: FormData, key: string) {
@@ -121,11 +129,11 @@ export async function writeProduct(form: FormData) {
 async function writeProductData(form: FormData) {
   const action = formText(form, "action");
   const currentId = formText(form, "currentId");
-  const db = database();
+  const db = await database();
 
   if (action === "delete") {
     try {
-      const result = db.prepare("DELETE FROM products WHERE id = ? AND revision = ?").run(currentId, Number(formText(form, "revision")));
+      const result = await db.exec("DELETE FROM products WHERE id = ? AND revision = ?", [currentId, Number(formText(form, "revision"))]);
       if (!result.changes) throw stockConflict();
     } catch (error) {
       if (String(error).includes("active_order_product")) throw new ProductError("Selesaikan pesanan aktif yang memuat barang ini sebelum menghapusnya.", 409);
@@ -138,10 +146,16 @@ async function writeProductData(form: FormData) {
     const delta = formText(form, "delta");
     const revision = Number(formText(form, "revision"));
     const result = delta === "1" || delta === "-1"
-      ? db.prepare("UPDATE products SET stock = min(9999999, max(0, stock + ?)), revision = revision + 1 WHERE id = ? AND (? = 0 OR revision = ?)").run(Number(delta), currentId, revision, revision)
-      : db.prepare("UPDATE products SET stock = ?, revision = revision + 1 WHERE id = ? AND revision = ?").run(stockValue(formText(form, "stock")), currentId, revision);
+      ? await db.exec(
+        "UPDATE products SET stock = LEAST(9999999, GREATEST(0, CAST(stock AS SIGNED) + ?)), revision = revision + 1 WHERE id = ? AND (? = 0 OR revision = ?)",
+        [Number(delta), currentId, revision, revision],
+      )
+      : await db.exec(
+        "UPDATE products SET stock = ?, revision = revision + 1 WHERE id = ? AND revision = ?",
+        [stockValue(formText(form, "stock")), currentId, revision],
+      );
     if (!result.changes) throw stockConflict();
-    return { product: findProduct(currentId) };
+    return { product: await findProduct(currentId) };
   }
 
   if (action !== "create" && action !== "edit" && action !== "import") throw new ProductError("Tindakan tidak dikenali.");
@@ -160,35 +174,41 @@ async function writeProductData(form: FormData) {
 
   try {
     if (action === "create" || action === "import") {
-      const existing = action === "import" ? findProduct(id) : undefined;
+      const existing = action === "import" ? await findProduct(id) : undefined;
       if (existing) {
-        // Import can replace untouched demo rows. Existing shared edits always take precedence.
-        const seed = db.prepare("SELECT 1 FROM products WHERE id = ? AND revision = 1").get(id);
+        const seed = await db.get("SELECT 1 FROM products WHERE id = ? AND revision = 1", [id]);
         if (!seed || !defaultIds.has(id.toUpperCase())) return { id, skipped: true };
         const unchanged = existing.name === name && existing.category === category && existing.price === price
           && existing.stock === stock && existing.minStock === (minStock ?? existing.minStock)
           && existing.description === description && existing.image === image.url && !image.bytes;
         if (unchanged) return { id, skipped: true };
-        const updated = db.prepare("UPDATE products SET name=?, category=?, price=?, stock=?, min_stock=COALESCE(?, min_stock), description=?, image_url=?, image_bytes=?, image_type=?, revision=revision+1 WHERE id=? AND revision=1")
-          .run(name, category, price, stock, minStock, description, image.url, image.bytes, image.mime, id);
+        const updated = await db.exec(
+          "UPDATE products SET name=?, category=?, price=?, stock=?, min_stock=COALESCE(?, min_stock), description=?, image_url=?, image_bytes=?, image_type=?, revision=revision+1 WHERE id=? AND revision=1",
+          [name, category, price, stock, minStock, description, image.url, image.bytes, image.mime, id],
+        );
         return { id, skipped: !updated.changes };
       }
-      db.prepare("INSERT INTO products (id, name, category, price, stock, min_stock, description, image_url, image_bytes, image_type) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
-        .run(id, name, category, price, stock, minStock ?? defaultMinStock, description, image.url, image.bytes, image.mime);
+      await db.exec(
+        "INSERT INTO products (id, name, category, price, stock, min_stock, description, image_url, image_bytes, image_type) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        [id, name, category, price, stock, minStock ?? defaultMinStock, description, image.url, image.bytes, image.mime],
+      );
     } else {
       const replaceImage = Number(Boolean(image.bytes || image.url));
-      const result = db.prepare(`UPDATE products SET id=?, name=?, category=?, price=?, stock=?, min_stock=COALESCE(?, min_stock), description=?,
-        image_url=CASE WHEN ? THEN ? ELSE image_url END,
-        image_bytes=CASE WHEN ? THEN ? ELSE image_bytes END,
-        image_type=CASE WHEN ? THEN ? ELSE image_type END, revision=revision+1 WHERE id=? AND revision=?`)
-        .run(id, name, category, price, stock, minStock, description, replaceImage, image.url, replaceImage, image.bytes, replaceImage, image.mime, currentId, Number(formText(form, "revision")));
+      const result = await db.exec(
+        `UPDATE products SET id=?, name=?, category=?, price=?, stock=?, min_stock=COALESCE(?, min_stock), description=?,
+          image_url=CASE WHEN ? THEN ? ELSE image_url END,
+          image_bytes=CASE WHEN ? THEN ? ELSE image_bytes END,
+          image_type=CASE WHEN ? THEN ? ELSE image_type END, revision=revision+1 WHERE id=? AND revision=?`,
+        [id, name, category, price, stock, minStock, description, replaceImage, image.url, replaceImage, image.bytes, replaceImage, image.mime, currentId, Number(formText(form, "revision"))],
+      );
       if (!result.changes) throw stockConflict();
     }
   } catch (error) {
-    if (String(error).includes("UNIQUE constraint failed: products.id")) throw new ProductError("Kode barang sudah dipakai.", 409);
+    const code = error && typeof error === "object" && "code" in error ? error.code : undefined;
+    if (code === "ER_DUP_ENTRY" || String(error).includes("Duplicate entry")) throw new ProductError("Kode barang sudah dipakai.", 409);
     throw error;
   }
-  return { id, product: findProduct(id) };
+  return { id, product: await findProduct(id) };
 }
 
 const defaultIds = new Set(defaultProducts.map((product) => product.id));

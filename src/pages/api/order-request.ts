@@ -38,7 +38,7 @@ export const POST: APIRoute = async ({ request, url, clientAddress }) => {
   const form = new FormData();
   for (const key of ["orderId", "reference", "channel", "product", "quantity"]) form.set(key, input.get(key) ?? "");
   try {
-    const order = createOrder(form, clientAddress);
+    const order = await createOrder(form, clientAddress);
     const item = order.items[0];
     const code = orderNumber(order.id);
     const followUp = store || whatsappHref(phone!,

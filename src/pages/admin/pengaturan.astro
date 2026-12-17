@@ -7,7 +7,7 @@ const t = adminTranslator(Astro.locals.adminLanguage);
 
 const admin = await Astro.session?.get("admin");
 const account = [
-  ...(getAdminProfile(admin) || admin === true ? [{ path: "akun", title: "Akun saya", detail: "Username, email, dan kata sandi" }] : []),
+  ...((await getAdminProfile(admin)) || admin === true ? [{ path: "akun", title: "Akun saya", detail: "Username, email, dan kata sandi" }] : []),
   ...(canAddAdmin(admin) ? [{ path: "admin-baru", title: "Tambah admin", detail: "Buat akun untuk pengelola lain" }] : []),
 ];
 const sections = [

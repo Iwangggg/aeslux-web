@@ -9,7 +9,7 @@ const contact = await getContact();
 import { adminTranslator } from "../lib/admin-language";
 import { storeContent } from "../lib/landing";
 const t = adminTranslator(Astro.locals.adminLanguage);
-const copy = storeContent("kontak");
+const copy = await storeContent("kontak");
 const questions = [
   [copy.questionOne, copy.answerOne],
   [copy.questionTwo, copy.answerTwo],

@@ -17,23 +17,23 @@ function preferenceKey(admin: unknown, preference: "language" | "theme") {
   if (admin) return `admin_${preference}:legacy`;
 }
 
-export function preferredAdminLanguage(admin: unknown) {
+export async function preferredAdminLanguage(admin: unknown) {
   const key = preferenceKey(admin, "language");
-  return key ? adminLanguage(getSetting(key)) : undefined;
+  return key ? adminLanguage(await getSetting(key)) : undefined;
 }
 
-export function saveAdminLanguage(admin: unknown, language: AdminLanguage) {
+export async function saveAdminLanguage(admin: unknown, language: AdminLanguage) {
   const key = preferenceKey(admin, "language");
-  if (key) setSetting(key, language);
+  if (key) await setSetting(key, language);
 }
 
-export function preferredAdminTheme(admin: unknown) {
+export async function preferredAdminTheme(admin: unknown) {
   const key = preferenceKey(admin, "theme");
-  const saved = key ? getSetting(key) : undefined;
+  const saved = key ? await getSetting(key) : undefined;
   if (saved === "light" || saved === "dark") return saved;
 }
 
-export function saveAdminTheme(admin: unknown, theme: ColorTheme) {
+export async function saveAdminTheme(admin: unknown, theme: ColorTheme) {
   const key = preferenceKey(admin, "theme");
-  if (key) setSetting(key, theme);
+  if (key) await setSetting(key, theme);
 }

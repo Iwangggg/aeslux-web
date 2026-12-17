@@ -12,9 +12,9 @@ let reviewError: string | undefined;
 
 if (Astro.request.method === "POST") {
   try {
-    const deleted = deleteReview(await Astro.request.formData());
+    const deleted = await deleteReview(await Astro.request.formData());
     const message = deleted ? "Ulasan berhasil dihapus." : "Ulasan sudah tidak tersedia.";
-    const destination = reviewLink(adminReviews(requestedReviewPage).page);
+    const destination = reviewLink((await adminReviews(requestedReviewPage)).page);
     Astro.session?.set("saveNotice", saveNoticeFor(destination, message));
     return Astro.redirect(destination, 303);
   } catch (error) {
@@ -29,7 +29,7 @@ if (Astro.request.method === "POST") {
   }
 }
 
-const reviews = adminReviews(requestedReviewPage);
+const reviews = await adminReviews(requestedReviewPage);
 const currentReviewLink = reviewLink(reviews.page);
 const reviewDate = new Intl.DateTimeFormat(Astro.locals.adminLanguage === "en" ? "en-GB" : "id-ID", { dateStyle: "medium", timeZone: "Asia/Jakarta" });
 

@@ -8,7 +8,7 @@ const t = adminTranslator(Astro.locals.adminLanguage);
 
 Astro.response.headers.set("Cache-Control", "no-store");
 if (await Astro.session?.get("admin")) return Astro.redirect(adminHome);
-const open = canRegisterAdmin();
+const open = await canRegisterAdmin();
 let error: string | undefined;
 let username = "";
 let email = "";

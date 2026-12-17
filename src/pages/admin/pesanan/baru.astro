@@ -20,7 +20,7 @@ let error: string | undefined;
 if (Astro.request.method === "POST") {
   const form = await Astro.request.formData();
   try {
-    const order = createOrder(form);
+    const order = await createOrder(form);
     const destination = `/admin/pesanan/detail?id=${order.id}`;
     const message = !order.created ? "Pesanan ini sudah tercatat." : order.paid ? "Pesanan tercatat dan stok sudah dikurangi." : t("Pesanan tercatat. Stok ditahan {count} menit.", { count: holdMinutes });
     Astro.session?.set("saveNotice", saveNoticeFor(destination, message));
@@ -38,7 +38,7 @@ if (Astro.request.method === "POST") {
     if (submitted.length) lines = submitted;
   }
 }
-const products = orderProducts();
+const products = await orderProducts();
 ---
 <AdminLayout title={t("Catat Pesanan | Admin Aesluxindo")} activeMenu="pesanan">
   <div class="container settings-editor">

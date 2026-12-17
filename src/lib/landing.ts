@@ -197,21 +197,21 @@ type StoreField = ReturnType<typeof field>;
 type StoreGroup = { id: string; title: string; fields: readonly StoreField[] };
 export type StoreContent<Page extends StorePage> = Record<(typeof storePages)[Page]["groups"][number]["fields"][number]["key"], string>;
 
-function parseSetting(key: string): Record<string, unknown> {
-  const raw = getSetting(key);
+async function parseSetting(key: string): Promise<Record<string, unknown>> {
+  const raw = await getSetting(key);
   return raw ? JSON.parse(raw) ?? {} : {};
 }
 
-export function storeContent<Page extends StorePage>(page: Page): StoreContent<Page> {
-  const legacy = page === "beranda" ? parseSetting("landingContent") : {};
-  const entries = storePages[page].groups.flatMap((group) => {
-    const saved = parseSetting(`storeContent:${page}:${group.id}`);
+export async function storeContent<Page extends StorePage>(page: Page): Promise<StoreContent<Page>> {
+  const legacy = page === "beranda" ? await parseSetting("landingContent") : {};
+  const entries = (await Promise.all(storePages[page].groups.map(async (group) => {
+    const saved = await parseSetting(`storeContent:${page}:${group.id}`);
     return group.fields.map(({ key, initial, type }) => {
       const stored = saved[key] ?? legacy[key];
       const value = typeof stored === "string" ? stored : initial;
       return [key, type === "url" || type === "email" || key === "legalName" ? value : value.replace(/\baeslux(?:indoo?)?\b/gi, "Aesluxindo")];
     });
-  });
+  }))).flat();
   return Object.fromEntries(entries);
 }
 
@@ -244,17 +244,23 @@ export async function saveStoreContent(page: StorePage, group: StoreGroup, form:
     const bytes = Buffer.from(await file.arrayBuffer());
     const mime = imageMime(bytes);
     if (!mime) return { content, error: t("Pilih foto JPG, PNG, atau WebP.") };
-    catalogTransaction(db => {
-      replaceHeroPhoto(db, { bytes, mime });
-      setSetting(key, JSON.stringify(content));
+    await catalogTransaction(async (db) => {
+      await replaceHeroPhoto(db, { bytes, mime });
+      await db.exec(
+        "INSERT INTO settings (`key`, value) VALUES (?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value)",
+        [key, JSON.stringify(content)],
+      );
     });
   } else if (removePhoto) {
-    catalogTransaction(db => {
-      replaceHeroPhoto(db);
-      setSetting(key, JSON.stringify(content));
+    await catalogTransaction(async (db) => {
+      await replaceHeroPhoto(db);
+      await db.exec(
+        "INSERT INTO settings (`key`, value) VALUES (?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value)",
+        [key, JSON.stringify(content)],
+      );
     });
   } else {
-    setSetting(key, JSON.stringify(content));
+    await setSetting(key, JSON.stringify(content));
   }
   return { content };
 }

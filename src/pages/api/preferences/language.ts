@@ -9,7 +9,7 @@ export const POST: APIRoute = async ({ cookies, request, url, session, redirect 
   const language = form.get("language");
   if (!isAdminLanguage(language)) return new Response(null, { status: 400 });
   const admin = await session?.get("admin");
-  saveAdminLanguage(admin, language);
+  await saveAdminLanguage(admin, language);
   cookies.set("aeslux-admin-language", language, {
     path: "/", httpOnly: true, sameSite: "lax", secure: url.protocol === "https:", maxAge: 365 * 86_400,
   });

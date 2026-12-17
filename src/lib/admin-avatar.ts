@@ -1,16 +1,17 @@
 import { database } from "#aeslux-database";
+import { maxPhotoBytes } from "./photo-limits";
 import { imageMime, ProductError } from "./products";
 
 export const avatarUrl = "/admin/pengaturan/foto-profil";
-import { maxPhotoBytes } from "./photo-limits";
 
-export function hasAdminAvatar(accountId: string) {
-  return Boolean(database().prepare("SELECT 1 FROM admin_avatars WHERE account_id = ?").get(accountId));
+export async function hasAdminAvatar(accountId: string) {
+  const db = await database();
+  return Boolean(await db.get("SELECT 1 FROM admin_avatars WHERE account_id = ?", [accountId]));
 }
 
-export function getAdminAvatar(accountId: string) {
-  return database().prepare("SELECT mime, bytes FROM admin_avatars WHERE account_id = ?").get(accountId) as
-    { mime: string; bytes: Uint8Array } | undefined;
+export async function getAdminAvatar(accountId: string) {
+  const db = await database();
+  return await db.get<{ mime: string; bytes: Uint8Array }>("SELECT mime, bytes FROM admin_avatars WHERE account_id = ?", [accountId]);
 }
 
 export async function saveAdminAvatar(accountId: string, file: FormDataEntryValue | null) {
@@ -19,10 +20,15 @@ export async function saveAdminAvatar(accountId: string, file: FormDataEntryValu
   const bytes = Buffer.from(await file.arrayBuffer());
   const mime = imageMime(bytes);
   if (!mime) throw new ProductError("Pilih gambar JPG, PNG, atau WebP.");
-  database().prepare(`INSERT INTO admin_avatars (account_id, mime, bytes) VALUES (?, ?, ?)
-    ON CONFLICT(account_id) DO UPDATE SET mime = excluded.mime, bytes = excluded.bytes`).run(accountId, mime, bytes);
+  const db = await database();
+  await db.exec(
+    `INSERT INTO admin_avatars (account_id, mime, bytes) VALUES (?, ?, ?)
+     ON DUPLICATE KEY UPDATE mime = VALUES(mime), bytes = VALUES(bytes)`,
+    [accountId, mime, bytes],
+  );
 }
 
-export function removeAdminAvatar(accountId: string) {
-  database().prepare("DELETE FROM admin_avatars WHERE account_id = ?").run(accountId);
+export async function removeAdminAvatar(accountId: string) {
+  const db = await database();
+  await db.exec("DELETE FROM admin_avatars WHERE account_id = ?", [accountId]);
 }

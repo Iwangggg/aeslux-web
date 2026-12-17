@@ -4,7 +4,7 @@ import Layout from "../layouts/Layout.astro";
 import { adminTranslator } from "../lib/admin-language";
 import { storeContent } from "../lib/landing";
 const t = adminTranslator(Astro.locals.adminLanguage);
-const about = storeContent("tentang");
+const about = await storeContent("tentang");
 const steps = [
   [about.serviceOneTitle, about.serviceOneText],
   [about.serviceTwoTitle, about.serviceTwoText],

@@ -19,9 +19,9 @@ const section = Astro.url.searchParams.get("bagian");
 const group = config.groups.find(({ id }) => id === section);
 if (section && !group) return Astro.redirect(pageUrl);
 const supportsPhoto = page === "beranda" && group?.fields.some(({ key }) => key === "imageUrl");
-const uploadedPhoto = supportsPhoto ? heroPhotoUrl() : "";
+const uploadedPhoto = supportsPhoto ? await heroPhotoUrl() : "";
 
-let content: Record<string, string> = group ? storeContent(page) : {};
+let content: Record<string, string> = group ? await storeContent(page) : {};
 let error: string | undefined;
 if (Astro.request.method === "POST") {
   if (!group) return new Response(null, { status: 405 });

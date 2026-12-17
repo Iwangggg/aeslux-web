@@ -3,11 +3,9 @@ import AdminLayout from "../../layouts/AdminLayout.astro";
 import { saveDestination } from "../../lib/save-navigation";
 import RestockField from "../../components/RestockField.astro";
 import PhotoEditor from "../../components/PhotoEditor.astro";
-import { inDemoDatabase } from "#aeslux-database";
 import { adminTranslator } from "../../lib/admin-language";
 const t = adminTranslator(Astro.locals.adminLanguage);
 
-const demo = inDemoDatabase();
 const returnTo = saveDestination(Astro.request.headers.get("referer"), Astro.url, "/admin/barang");
 ---
 
@@ -76,7 +74,7 @@ const returnTo = saveDestination(Astro.request.headers.get("referer"), Astro.url
       </label>
 
       <div class="form-actions">
-        <button type="submit" class="btn btn-primary">{demo ? "Simpan Barang Latihan" : "Simpan ke Katalog Publik"}</button>
+        <button type="submit" class="btn btn-primary">{t("Simpan ke Katalog Publik")}</button>
       </div>
 
       <p id="productError" class="form-error" role="alert" hidden></p>

@@ -1,6 +1,5 @@
 import type { APIRoute } from "astro";
 import { getContact, mapsHref, saveContact } from "../../lib/site-contact";
-import { inDemoDatabase } from "#aeslux-database";
 
 const headers = { "Cache-Control": "no-store" };
 
@@ -10,7 +9,7 @@ export const GET: APIRoute = async () => {
 };
 
 export const POST: APIRoute = async ({ request, session }) => {
-  if (!inDemoDatabase() && !(await session?.get("admin"))) {
+  if (!(await session?.get("admin"))) {
     return Response.json({ error: "Silakan masuk kembali sebagai admin." }, { status: 401, headers });
   }
   const error = await saveContact(await request.formData());

@@ -6,7 +6,7 @@ import { adminTranslator } from "../../../lib/admin-language";
 
 const t = adminTranslator(Astro.locals.adminLanguage);
 const destination = "/admin/pengaturan";
-const choices = featuredProductChoices();
+const choices = await featuredProductChoices();
 let selected = featuredProductSlots.map((slot) => choices.find((product) => product.slot === slot)?.id ?? "");
 let error: string | undefined;
 
@@ -14,7 +14,7 @@ if (Astro.request.method === "POST") {
   const form = await Astro.request.formData();
   selected = featuredProductSlots.map((slot) => String(form.get(`slot-${slot}`) ?? ""));
   try {
-    setFeaturedProducts(selected);
+    await setFeaturedProducts(selected);
     Astro.session?.set("saveNotice", saveNoticeFor(destination, "Barang pilihan berhasil diperbarui."));
     return Astro.redirect(destination, 303);
   } catch (failure) {

@@ -11,13 +11,13 @@ import { adminTranslator } from "../../../lib/admin-language";
 const t = adminTranslator(Astro.locals.adminLanguage);
 
 const admin = await Astro.session?.get("admin");
-const profile = getAdminProfile(admin);
+const profile = await getAdminProfile(admin);
 const canEditProfile = Boolean(profile || admin === true);
 let profileFields = { currentUsername: "", username: profile?.username ?? "", email: profile?.email ?? "" };
 let profileError;
 let passwordError;
 let avatarError: string | undefined;
-const hasAvatar = profile && hasAdminAvatar(profile.accountId);
+const hasAvatar = profile && await hasAdminAvatar(profile.accountId);
 if (!canEditProfile) return Astro.redirect("/admin/pengaturan");
 const returnTo = "/admin/pengaturan#akun";
 
@@ -35,7 +35,7 @@ if (Astro.request.method === "POST") {
   } else if (profile && (intent === "avatar" || intent === "remove-avatar")) {
     try {
       if (intent === "avatar") await saveAdminAvatar(profile.accountId, form.get("avatar"));
-      else removeAdminAvatar(profile.accountId);
+      else await removeAdminAvatar(profile.accountId);
       const target = "/admin/pengaturan/akun";
       Astro.session?.set("saveNotice", saveNoticeFor(target, intent === "avatar" ? "Foto profil berhasil disimpan." : "Foto profil berhasil dihapus."));
       return Astro.redirect(target, 303);
