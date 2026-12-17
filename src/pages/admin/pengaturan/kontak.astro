@@ -1,0 +1,65 @@
+---
+import AdminLayout from "../../../layouts/AdminLayout.astro";
+import { saveNoticeFor } from "../../../lib/save-navigation";
+import { getContact, marketplaces, saveContact, whatsappAdmins } from "../../../lib/site-contact";
+import { adminTranslator } from "../../../lib/admin-language";
+const t = adminTranslator(Astro.locals.adminLanguage);
+
+let fields = await getContact();
+let error: string | undefined;
+if (Astro.request.method === "POST") {
+  const form = await Astro.request.formData();
+  error = await saveContact(form);
+  if (!error) {
+    const target = "/admin/pengaturan";
+    Astro.session?.set("saveNotice", saveNoticeFor(target, "Pemesanan dan lokasi berhasil diperbarui."));
+    return Astro.redirect(target, 303);
+  }
+  fields = {
+    whatsapp: String(form.get("whatsapp") ?? "").slice(0, 25),
+    address: String(form.get("address") ?? "").slice(0, 220),
+    mapsUrl: String(form.get("mapsUrl") ?? "").slice(0, 800),
+    tokopediaUrl: String(form.get("tokopediaUrl") ?? "").slice(0, 1000),
+    shopeeUrl: String(form.get("shopeeUrl") ?? "").slice(0, 1000),
+    whatsapp2: String(form.get("whatsapp2") ?? "").slice(0, 25),
+  };
+  Astro.response.status = 400;
+}
+---
+<AdminLayout title={t("Pemesanan dan Lokasi | Admin Aesluxindo")} activeMenu="pengaturan">
+  <div class="container settings-editor">
+    <a class="text-link" href="/admin/pengaturan">{t("← Pengaturan")}</a>
+    <h1>{t("Pemesanan dan lokasi")}</h1>
+    <p>{t("Isi tautan toko untuk mengaktifkan Tokopedia atau Shopee di menu pemesanan.")}</p>
+    <form class="form-panel settings-fields" method="post">
+      <h2>{t("Pemesanan")}</h2>
+      {whatsappAdmins.map(({ key, label }) => (
+        <>
+          <label for={key}>{t(label)} {key === "whatsapp2" && t("(opsional)")}</label>
+          <input id={key} name={key} type="tel" value={fields[key]} required={key === "whatsapp"} maxlength="25" aria-describedby="phone-help" />
+        </>
+      ))}
+      <small id="phone-help">{t("Gunakan kode negara, misalnya +62 812 3456 7890.")}</small>
+      {marketplaces.map(({ key, label }) => (
+        <>
+          <label for={key}>{t("Tautan toko")} {label}</label>
+          <input id={key} name={key} type="url" value={fields[key]} maxlength="1000" />
+        </>
+      ))}
+      <h2>{t("Lokasi toko")}</h2>
+      <label for="address">{t("Alamat di peta toko")}</label>
+      <input id="address" name="address" value={fields.address} required maxlength="220" />
+      <label for="mapsUrl">{t("Tautan Google Maps (opsional)")}</label>
+      <input id="mapsUrl" name="mapsUrl" type="url" value={fields.mapsUrl} maxlength="800" />
+      {error && <p class="form-error" role="alert">{t(error)}</p>}
+      <div class="settings-actions">
+        <button type="submit" class="btn btn-primary">{t("Simpan Perubahan")}</button>
+        <a class="btn btn-outline" href="/kontak">{t("Lihat Halaman Kontak")}</a>
+      </div>
+    </form>
+  </div>
+</AdminLayout>
+
+<style>
+  h2:not(:first-child) { margin-top: 17px; }
+</style>

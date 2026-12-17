@@ -1,0 +1,19 @@
+---
+import AdminLayout from "../../../../layouts/AdminLayout.astro";
+import StoreSettingsMenu from "../../../../components/StoreSettingsMenu.astro";
+import { adminTranslator } from "../../../../lib/admin-language";
+import { storePages } from "../../../../lib/landing";
+
+const t = adminTranslator(Astro.locals.adminLanguage);
+const items = Object.entries(storePages).map(([page, { title, description }]) => ({
+  href: `/admin/pengaturan/tampilan/${page}`, title, description,
+}));
+---
+<AdminLayout title={t("Tampilan halaman toko")} activeMenu="pengaturan">
+  <div class="container settings-editor">
+    <a class="text-link" href="/admin/pengaturan">{t("← Pengaturan")}</a>
+    <h1>{t("Tampilan halaman toko")}</h1>
+    <p>{t("Pilih halaman untuk melihat bagian yang bisa diedit.")}</p>
+    <StoreSettingsMenu items={items} />
+  </div>
+</AdminLayout>

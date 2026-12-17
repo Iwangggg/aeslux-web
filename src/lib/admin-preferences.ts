@@ -1,0 +1,39 @@
+import { getSetting, setSetting } from "#aeslux-database";
+import { adminLanguage, type AdminLanguage } from "./admin-language";
+
+export type ColorTheme = "light" | "dark";
+export type ThemePreference = ColorTheme | "system";
+export const themeCookie = "aeslux-site-theme";
+
+export function pageTheme(browser: string | undefined, account?: unknown): ThemePreference | undefined {
+  if (browser === "light" || browser === "dark" || browser === "system") return browser;
+  if (account === "light" || account === "dark") return account;
+}
+
+function preferenceKey(admin: unknown, preference: "language" | "theme") {
+  if (admin && typeof admin === "object" && "accountId" in admin && typeof admin.accountId === "string") {
+    return `admin_${preference}:${admin.accountId}`;
+  }
+  if (admin) return `admin_${preference}:legacy`;
+}
+
+export function preferredAdminLanguage(admin: unknown) {
+  const key = preferenceKey(admin, "language");
+  return key ? adminLanguage(getSetting(key)) : undefined;
+}
+
+export function saveAdminLanguage(admin: unknown, language: AdminLanguage) {
+  const key = preferenceKey(admin, "language");
+  if (key) setSetting(key, language);
+}
+
+export function preferredAdminTheme(admin: unknown) {
+  const key = preferenceKey(admin, "theme");
+  const saved = key ? getSetting(key) : undefined;
+  if (saved === "light" || saved === "dark") return saved;
+}
+
+export function saveAdminTheme(admin: unknown, theme: ColorTheme) {
+  const key = preferenceKey(admin, "theme");
+  if (key) setSetting(key, theme);
+}

@@ -1,0 +1,98 @@
+---
+import AdminLayout from "../../layouts/AdminLayout.astro";
+import { ProductError } from "../../lib/products";
+import { adminReviews, deleteReview } from "../../lib/reviews";
+import { saveNoticeFor } from "../../lib/save-navigation";
+import { adminTranslator } from "../../lib/admin-language";
+const t = adminTranslator(Astro.locals.adminLanguage);
+
+const reviewLink = (page: number) => page > 1 ? `/admin/ulasan?halaman=${page}` : "/admin/ulasan";
+const requestedReviewPage = Number(Astro.url.searchParams.get("halaman"));
+let reviewError: string | undefined;
+
+if (Astro.request.method === "POST") {
+  try {
+    const deleted = deleteReview(await Astro.request.formData());
+    const message = deleted ? "Ulasan berhasil dihapus." : "Ulasan sudah tidak tersedia.";
+    const destination = reviewLink(adminReviews(requestedReviewPage).page);
+    Astro.session?.set("saveNotice", saveNoticeFor(destination, message));
+    return Astro.redirect(destination, 303);
+  } catch (error) {
+    if (error instanceof ProductError) {
+      Astro.response.status = error.status;
+      reviewError = error.message;
+    } else {
+      console.error(error);
+      Astro.response.status = 500;
+      reviewError = "Ulasan belum dapat dihapus. Silakan coba lagi.";
+    }
+  }
+}
+
+const reviews = adminReviews(requestedReviewPage);
+const currentReviewLink = reviewLink(reviews.page);
+const reviewDate = new Intl.DateTimeFormat(Astro.locals.adminLanguage === "en" ? "en-GB" : "id-ID", { dateStyle: "medium", timeZone: "Asia/Jakarta" });
+
+---
+<AdminLayout title={t("Ulasan Pelanggan | Admin Aesluxindo")} activeMenu="ulasan">
+  <div class="container">
+    <h1>{t("Ulasan pelanggan")}</h1>
+    <section id="ulasan" class="panel-section" aria-label={t("Daftar ulasan")}>
+      {reviewError && <p class="form-error feedback-error" role="alert">{t(reviewError)}</p>}
+      {reviews.entries.length > 0 ? (
+        <ul class="feedback-list" role="list">
+          {reviews.entries.map((review) => (
+            <li>
+              <div class="feedback-copy">
+                <strong>{[review.name, review.company].filter(Boolean).join(" · ")}</strong>
+                <div class="feedback-meta">
+                  <span>{review.rating}/5</span>
+                  <time datetime={review.date}>{reviewDate.format(new Date(review.date))}</time>
+                </div>
+                <p>{review.message}</p>
+              </div>
+              <form method="post" action={currentReviewLink} data-confirm={t("Hapus ulasan dari {name}?", { name: review.name })}>
+                <input type="hidden" name="reviewId" value={review.id} />
+                <input type="hidden" name="reviewDate" value={review.date} />
+                <button type="submit" class="btn feedback-delete" disabled data-confirm-enable aria-label={t("Hapus ulasan {name}", { name: review.name })}>{t("Hapus")}</button>
+              </form>
+            </li>
+          ))}
+        </ul>
+      ) : <p class="empty-note">{t("Belum ada ulasan pelanggan.")}</p>}
+      {reviews.pageCount > 1 && (
+        <nav class="feedback-pages" aria-label={t("Halaman ulasan")}>
+          {reviews.page > 1 && <a class="btn btn-outline" href={reviewLink(reviews.page - 1)}>{t("Sebelumnya")}</a>}
+          <span>{t("Halaman")} {reviews.page} {t("dari")} {reviews.pageCount}</span>
+          {reviews.page < reviews.pageCount && <a class="btn btn-outline" href={reviewLink(reviews.page + 1)}>{t("Berikutnya")}</a>}
+        </nav>
+      )}
+    </section>
+  </div>
+</AdminLayout>
+
+<style>
+  h1 { margin-bottom: 20px; }
+  .panel-section { max-width: 1050px; padding: clamp(16px, 3vw, 28px); }
+  .empty-note { color: var(--green-soft); font-size: 14px; }
+  .feedback-list { margin: 0; padding: 0; list-style: none; }
+  .feedback-list li {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 10px 18px;
+    padding-block: 14px;
+    border-top: 1px solid var(--green-border);
+  }
+  .feedback-copy { flex: 1 1 220px; min-width: 0; overflow-wrap: anywhere; }
+  .feedback-copy strong { color: var(--green); }
+  .feedback-copy p { margin-top: 6px; font-size: 14px; white-space: pre-wrap; }
+  .feedback-meta, .feedback-pages { color: var(--green-soft); font-size: 13px; }
+  .feedback-meta { display: flex; gap: 12px; margin-top: 3px; }
+  .feedback-pages { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-top: 12px; }
+  .feedback-error { margin-bottom: 10px; }
+  .feedback-delete { min-height: 44px; color: var(--admin-critical); border-color: var(--admin-critical-border); background: var(--admin-critical-background); }
+  .feedback-delete:hover { text-decoration: underline; }
+
+</style>

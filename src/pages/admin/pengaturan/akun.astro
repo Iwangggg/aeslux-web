@@ -1,0 +1,165 @@
+---
+import PasswordField from "../../../components/PasswordField.astro";
+import PhotoEditor from "../../../components/PhotoEditor.astro";
+import AdminLayout from "../../../layouts/AdminLayout.astro";
+import { adminUsernamePattern, changeAdminPassword, getAdminProfile, maxAdminPasswordLength, minAdminPasswordLength, updateAdminProfile } from "../../../lib/admin-auth";
+import { saveNoticeFor } from "../../../lib/save-navigation";
+import { avatarUrl, hasAdminAvatar, removeAdminAvatar, saveAdminAvatar } from "../../../lib/admin-avatar";
+import { maxPhotoRequestBytes } from "../../../lib/photo-limits";
+import { ProductError } from "../../../lib/products";
+import { adminTranslator } from "../../../lib/admin-language";
+const t = adminTranslator(Astro.locals.adminLanguage);
+
+const admin = await Astro.session?.get("admin");
+const profile = getAdminProfile(admin);
+const canEditProfile = Boolean(profile || admin === true);
+let profileFields = { currentUsername: "", username: profile?.username ?? "", email: profile?.email ?? "" };
+let profileError;
+let passwordError;
+let avatarError: string | undefined;
+const hasAvatar = profile && hasAdminAvatar(profile.accountId);
+if (!canEditProfile) return Astro.redirect("/admin/pengaturan");
+const returnTo = "/admin/pengaturan#akun";
+
+
+function saved(message: string) {
+  Astro.session?.set("saveNotice", saveNoticeFor(returnTo, message));
+  return Astro.redirect(returnTo, 303);
+}
+if (Astro.request.method === "POST") {
+  const tooLarge = Number(Astro.request.headers.get("content-length")) > maxPhotoRequestBytes;
+  const form = tooLarge ? undefined : await Astro.request.formData().catch(() => undefined);
+  const intent = form?.get("intent");
+  if (tooLarge || !form) {
+    avatarError = tooLarge ? "Ukuran foto profil maksimal 3 MB." : "Formulir belum dapat dibaca.";
+  } else if (profile && (intent === "avatar" || intent === "remove-avatar")) {
+    try {
+      if (intent === "avatar") await saveAdminAvatar(profile.accountId, form.get("avatar"));
+      else removeAdminAvatar(profile.accountId);
+      const target = "/admin/pengaturan/akun";
+      Astro.session?.set("saveNotice", saveNoticeFor(target, intent === "avatar" ? "Foto profil berhasil disimpan." : "Foto profil berhasil dihapus."));
+      return Astro.redirect(target, 303);
+    } catch (error) {
+      if (!(error instanceof ProductError)) throw error;
+      avatarError = error.message;
+      Astro.response.status = error.status;
+    }
+  } else if (intent === "profile") {
+    if (!Astro.session || !canEditProfile) return new Response("Masuk dengan akun pengelola untuk mengubah profil.", { status: 403 });
+    profileFields = {
+      currentUsername: String(form.get("currentUsername") ?? "").trim().slice(0, 41),
+      username: String(form.get("username") ?? "").trim().slice(0, 41),
+      email: String(form.get("email") ?? "").trim().slice(0, 255),
+    };
+    const result = await updateAdminProfile(admin, profileFields.currentUsername, profileFields.username, profileFields.email, String(form.get("currentPassword") ?? ""));
+    if (result.admin) {
+      Astro.session.set("admin", result.admin);
+      return saved("Akun admin berhasil diperbarui.");
+    }
+    profileError = result.error;
+  } else if (intent === "password") {
+    if (!Astro.session || !profile) return new Response("Masuk dengan akun terdaftar untuk mengganti kata sandi.", { status: 403 });
+    passwordError = await changeAdminPassword(admin, String(form.get("currentPassword") ?? ""), String(form.get("newPassword") ?? ""), String(form.get("confirmation") ?? ""));
+    if (!passwordError) {
+      await Astro.session.regenerate();
+      Astro.session.set("admin", { accountId: profile.accountId, username: profile.username });
+      return saved("Kata sandi berhasil diperbarui.");
+    }
+  }
+  if (Astro.response.status < 400) Astro.response.status = tooLarge ? 413 : 400;
+}
+---
+<AdminLayout title={t("Akun Saya | Admin Aesluxindo")} activeMenu="pengaturan">
+  <div class="container settings-editor">
+    <a class="text-link" href="/admin/pengaturan">{t("← Pengaturan")}</a>
+    <header class="settings-page-title"><h1>{t("Akun saya")}</h1></header>
+    {profile && (
+      <section class="settings-section avatar-section" aria-labelledby="avatar-heading">
+        <div class="avatar-row">
+          {hasAvatar ? (
+            <button type="button" class="profile-avatar account-avatar avatar-preview-trigger" data-avatar-preview
+              aria-haspopup="dialog" aria-controls="admin-avatar-preview" aria-label={t("Lihat foto profil")} title={t("Lihat foto profil")}>
+              <img src={avatarUrl} width="64" height="64" alt="" />
+            </button>
+          ) : <div class="profile-avatar account-avatar" aria-hidden="true">{profile.username.charAt(0).toUpperCase()}</div>}
+          <div>
+            <h2 id="avatar-heading">{t("Foto Profil")}</h2>
+            <p class="intro">{t("JPG, PNG, atau WebP · maks. 3 MB")}</p>
+          </div>
+        </div>
+        <form method="post" enctype="multipart/form-data" class="avatar-form">
+          <input type="hidden" name="intent" value="avatar" />
+          <label for="admin-avatar-file">{t("Pilih foto profil")}</label>
+          <input id="admin-avatar-file" name="avatar" type="file" accept="image/jpeg,image/png,image/webp" required />
+          <PhotoEditor inputId="admin-avatar-file" crop="square" />
+          {avatarError && <p class="form-error" role="alert">{t(avatarError)}</p>}
+          <noscript><button type="submit" class="btn btn-primary">{t("Unggah Foto Baru")}</button></noscript>
+        </form>
+        {hasAvatar && (
+          <form method="post" class="settings-actions">
+            <button type="submit" name="intent" value="remove-avatar" class="btn btn-outline">{t("Hapus Foto")}</button>
+          </form>
+        )}
+      </section>
+    )}
+    {canEditProfile && (
+      <section class="settings-section" id="akun-admin" aria-labelledby="account-title">
+        <h2 id="account-title">{t("Informasi Akun")}</h2>
+        <p class="intro">{t("Ubah username atau email yang terdaftar pada akun kamu.")}</p>
+        <form class="form-panel settings-fields" method="post" action="/admin/pengaturan/akun#akun-admin">
+          <input type="hidden" name="intent" value="profile" />
+          {!profile && (
+            <>
+              <label for="currentUsername">{t("Username saat ini")}</label>
+              <input id="currentUsername" name="currentUsername" value={profileFields.currentUsername} autocomplete="username" required maxlength="40" pattern={adminUsernamePattern} autocapitalize="none" spellcheck="false" />
+            </>
+          )}
+          <label for="profileUsername">{t(profile ? "Username" : "Username baru (opsional)")}</label>
+          <input id="profileUsername" name="username" value={profileFields.username} autocomplete={profile ? "username" : "off"} required={Boolean(profile)} minlength="3" maxlength="40" pattern={adminUsernamePattern} autocapitalize="none" spellcheck="false" />
+          <label for="profileEmail">{t("Email admin")}</label>
+          <input id="profileEmail" name="email" type="email" value={profileFields.email} autocomplete="email" required maxlength="254" />
+          <label for="currentPassword">{t("Kata sandi saat ini")}</label>
+          <PasswordField id="currentPassword" name="currentPassword" autocomplete="current-password" required maxlength={maxAdminPasswordLength} />
+          {profileError && <p class="form-error" role="alert">{t(profileError)}</p>}
+          <div class="settings-actions"><button type="submit" class="btn btn-primary">{t("Simpan Akun")}</button></div>
+        </form>
+      </section>
+    )}
+    {profile && (
+      <section class="settings-section" id="kata-sandi" aria-labelledby="password-title">
+        <h2 id="password-title">{t("Ubah Kata Sandi")}</h2>
+        <p class="intro">{t("Gunakan minimal")} {minAdminPasswordLength} {t("karakter untuk kata sandi baru.")}</p>
+        <form class="form-panel settings-fields" method="post" action="/admin/pengaturan/akun#kata-sandi" autocomplete="on">
+          <input type="hidden" name="intent" value="password" />
+          <input type="text" id="passwordUsername" name="username" value={profile.username} autocomplete="username" hidden />
+          <label for="passwordCurrent">{t("Kata sandi saat ini")}</label>
+          <PasswordField id="passwordCurrent" name="currentPassword" autocomplete="current-password" required maxlength={maxAdminPasswordLength} />
+          <label for="passwordNew">{t("Kata sandi baru")}</label>
+          <PasswordField id="passwordNew" name="newPassword" autocomplete="new-password" required minlength={minAdminPasswordLength} maxlength={maxAdminPasswordLength} />
+          <label for="passwordConfirmation">{t("Ulangi kata sandi baru")}</label>
+          <PasswordField id="passwordConfirmation" name="confirmation" autocomplete="new-password" required minlength={minAdminPasswordLength} maxlength={maxAdminPasswordLength} />
+          {passwordError && <p class="form-error" role="alert">{t(passwordError)}</p>}
+          <div class="settings-actions"><button type="submit" class="btn btn-primary">{t("Simpan Kata Sandi")}</button></div>
+        </form>
+      </section>
+    )}
+  </div>
+</AdminLayout>
+
+<style>
+  .settings-section { max-width: 760px; scroll-margin-top: 80px; }
+  .settings-section + .settings-section { margin-top: 26px; }
+  .settings-section:not(.avatar-section) { padding-top: 19px; border-top: 1px solid var(--green-border); }
+  .intro { color: var(--green-soft); font-size: .875rem; margin-block: 4px 0; }
+  .avatar-section { padding: clamp(14px, 3vw, 24px); border: 1px solid var(--green-border); border-radius: 18px; background: var(--glass); }
+  .avatar-row { display: flex; align-items: center; gap: 14px; }
+  .account-avatar { width: 64px; height: 64px; flex: none; font-size: 1.4rem; }
+  .avatar-form { display: grid; gap: 6px; margin-top: 15px; }
+  .avatar-form label { font-weight: 700; }
+  .avatar-form input { width: min(100%, 420px); font-size: .875rem; }
+</style>
+
+<script>
+  const avatar = document.querySelector<HTMLInputElement>("#admin-avatar-file");
+  avatar?.addEventListener("photo-edited", () => avatar.form?.requestSubmit());
+</script>

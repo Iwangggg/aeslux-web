@@ -1,0 +1,166 @@
+---
+import Layout from "../layouts/Layout.astro";
+import Icon from "../components/Icon.astro";
+import { adminTranslator } from "../lib/admin-language";
+import { storeContent } from "../lib/landing";
+import { holdMinutes } from "../lib/orders";
+import { getContact, whatsappAdmins, whatsappHref } from "../lib/site-contact";
+
+const t = adminTranslator(Astro.locals.adminLanguage);
+const contact = await getContact();
+const info = storeContent("kontak");
+const storeAddress = info.legalAddress || contact.address;
+const complaintAddress = info.complaintAddress || storeAddress;
+const addressKey = (address: string) => address.trim().replace(/\s+/g, " ").toLowerCase();
+const complaintAtStore = addressKey(complaintAddress) === addressKey(storeAddress);
+const returnAddressTarget = addressKey(info.returnAddress) === addressKey(storeAddress) ? "#informasi-toko"
+  : addressKey(info.returnAddress) === addressKey(complaintAddress) ? "#alamat-pengaduan" : undefined;
+const supportEmailHref = info.supportEmail
+  ? "mailto:" + encodeURIComponent(info.supportEmail).replace("%40", "@")
+  : undefined;
+const commerceRule = "https://peraturan.bpk.go.id/Download/117172/PP%20Nomor%2080%20Tahun%202019.pdf";
+const privacyRule = "https://peraturan.bpk.go.id/Details/229798/uu-no-27-tahun-2022";
+const consumerHelp = "https://ditjenpktn.kemendag.go.id/secara-berkala/ditpk/tcp";
+const message = t("Halo Aesluxindo, saya perlu bantuan untuk pesanan saya.");
+const privacyMessage = t("Halo Aesluxindo, saya ingin mengajukan permintaan terkait data pribadi.");
+---
+<Layout title={t("Bantuan Pesanan & Privasi — Aesluxindo")} description={t("Panduan pemesanan, retur, pengaduan, dan privasi pelanggan Aesluxindo.")}>
+  <div class="container help-center">
+    <header>
+      <h1>{t("Bantuan Pesanan & Privasi")}</h1>
+      <nav aria-label={t("Bagian bantuan")}>
+        <a href="#pemesanan">{t("Cara pesan")}</a>
+        <a href="#retur">{t("Retur")}</a>
+        <a href="#pengaduan">{t("Pengaduan")}</a>
+        <a href="#privasi">{t("Privasi")}</a>
+      </nav>
+    </header>
+
+    <section id="pemesanan" aria-labelledby="order-help-title">
+      <h2 id="order-help-title">{t("Cara pesan dan pembayaran")}</h2>
+      <ol>
+        <li>{t("Pilih barang di katalog. Periksa spesifikasi, kecocokan kendaraan, harga per unit, dan jumlah yang tersedia.")}</li>
+        <li>{t("Isi nama dan jumlah, lalu pilih tempat memesan. Stok ditahan {count} menit setelah pesanan tercatat.", { count: holdMinutes })}</li>
+        <li>{t("Simpan nomor pesanan. Konfirmasikan total harga, ongkir, cara pembayaran, dan perkiraan pengiriman lewat admin WhatsApp atau checkout marketplace sebelum membayar.")}</li>
+      </ol>
+      {info.deliveryInfo && <p class="store-fact">{info.deliveryInfo}</p>}
+    </section>
+
+    <section id="retur" aria-labelledby="return-title">
+      <h2 id="return-title">{t("Retur, penukaran, dan pengembalian dana")}</h2>
+      <p>{t("Untuk pembelian daring, konsumen mendapat waktu paling sedikit dua hari kerja sejak barang diterima untuk mengajukan penukaran atau pembatalan pada kondisi yang diatur dalam Pasal 69 PP 80/2019.")}</p>
+      <ul>
+        <li>{t("Barang yang dikirim salah atau berbeda dari yang disepakati.")}</li>
+        <li>{t("Waktu pengiriman aktual tidak sesuai kesepakatan.")}</li>
+        <li>{t("Barang rusak, memiliki cacat tersembunyi, atau sudah kedaluwarsa.")}</li>
+      </ul>
+      <p>{t("Sertakan tanggal barang diterima saat mengajukan retur. Sebelum mengirim barang kembali, konfirmasikan alamat penerima dan ongkir. Simpan resi sampai pengaduan selesai.")}</p>
+      <p>{t("Penukaran dan pengembalian dana mengikuti kondisi pesanan dan hak konsumen. Garansi mengikuti ketentuan produk.")}</p>
+      {info.returnInfo && <p class="store-fact">{info.returnInfo}</p>}
+      {info.returnAddress && (
+        <div class="contact-detail">
+          {returnAddressTarget
+            ? <a class="text-link" href={returnAddressTarget}>{t("Lihat alamat penerima retur")}</a>
+            : <><strong>{t("Alamat penerima retur")}</strong><address>{info.returnAddress}</address></>}
+        </div>
+      )}
+      <div class="help-links">
+        <a class="text-link" href="#pengaduan">{t("Ajukan pengaduan pesanan")}</a>
+        <a class="text-link" href={commerceRule + "#page=32"}>{t("Pasal 69 PP 80/2019")}</a>
+      </div>
+    </section>
+
+    <section id="pengaduan" aria-labelledby="complaint-title">
+      <h2 id="complaint-title">{t("Bantuan dan pengaduan pesanan")}</h2>
+      <ol>
+        <li>{t("Untuk pesanan Tokopedia atau Shopee, buka menu bantuan di pesanan. Untuk pesanan langsung, hubungi admin.")}</li>
+        <li>{t("Sertakan nomor pesanan, kendala, dan bukti yang tersedia, seperti nota atau foto barang.")}</li>
+        <li>{t("Pantau tindak lanjut di percakapan atau pengaduan yang sama.")}</li>
+      </ol>
+      <div class="contact-detail">
+        <strong>{t("Kontak pengaduan")}</strong>
+        <ul class="complaint-contacts" aria-label={t("Nomor kontak pengaduan")}>
+          {whatsappAdmins.filter(({ key }) => contact[key]).map(({ key, label }) => <li>{t(label)} <bdi>+{contact[key]}</bdi></li>)}
+        </ul>
+        {supportEmailHref && <a class="text-link" href={supportEmailHref}>{info.supportEmail}</a>}
+        {complaintAtStore
+          ? <a class="text-link" href="#informasi-toko">{t("Lihat alamat pengaduan")}</a>
+          : <address id="alamat-pengaduan">{complaintAddress}</address>}
+
+      </div>
+      {(info.complaintOfficer || info.supportHours || info.responseTime || info.resolutionTime) && (
+        <dl class="help-details">
+          {info.complaintOfficer && <div><dt>{t("Petugas pengaduan")}</dt><dd>{info.complaintOfficer}</dd></div>}
+          {info.supportHours && <div><dt>{t("Jam layanan")}</dt><dd>{info.supportHours}</dd></div>}
+          {info.responseTime && <div><dt>{t("Balasan awal dan tindak lanjut")}</dt><dd>{info.responseTime}</dd></div>}
+          {info.resolutionTime && <div><dt>{t("Jangka waktu penyelesaian")}</dt><dd>{info.resolutionTime}</dd></div>}
+        </dl>
+      )}
+      <a class="btn btn-green" href={whatsappHref(contact.whatsapp, message)} data-whatsapp-launch data-whatsapp-message={message} aria-haspopup="dialog">
+        <Icon name="chat" size={18} /> {t("Hubungi admin soal pesanan")}
+      </a>
+      <div class="contact-detail">
+        <p>{t("Jika pengaduan belum terselesaikan, konsumen dapat menghubungi layanan pengaduan Kemendag atau mencari penyelesaian sengketa melalui BPSK sesuai ketentuan yang berlaku.")}</p>
+        <a class="text-link" href={consumerHelp}>{t("Layanan pengaduan konsumen Kemendag")}</a>
+      </div>
+    </section>
+
+    <section id="privasi" aria-labelledby="privacy-title">
+      <h2 id="privacy-title">{t("Informasi privasi")}</h2>
+      <h3>{t("Data yang kami gunakan")}</h3>
+      <ul>
+        <li>{t("Catatan pesanan mencakup nama pembeli, barang, jumlah, dan sumber pesanan. Bukti bayar dan resi digunakan untuk verifikasi serta pengiriman.")}</li>
+        <li>{t("Kontak, alamat kirim, dan isi pengaduan digunakan untuk menindaklanjuti pesanan atau keluhan.")}</li>
+        <li>{t("Data yang diisi pada formulir Kontak disiapkan sebagai draf WhatsApp. Pesan dikirim saat Anda menekan Kirim di WhatsApp.")}</li>
+        <li>{t("Nama, penilaian, isi ulasan, dan nama bisnis jika diisi disimpan agar admin dapat menindaklanjuti masukan.")}</li>
+        <li>{t("Browser atau aplikasi menyimpan pilihan bahasa dan tema. Sistem mengolah alamat IP menjadi kode untuk membatasi permintaan stok berulang.")}</li>
+      </ul>
+      <h3>{t("Layanan pihak lain")}</h3>
+      <p>{t("WhatsApp dan marketplace memproses data yang Anda kirim melalui layanannya. Google Maps dapat memproses data saat peta ditampilkan. Jika pesanan dikirim, data penerima yang diperlukan dapat diteruskan kepada jasa pengiriman.")}</p>
+      <h3>{t("Data pribadi Anda")}</h3>
+      <p class="store-fact">{info.retentionInfo || t("Kami menyimpan data selama masih diperlukan, misalnya untuk menangani pesanan.")}</p>
+      <p>{t("Anda bisa meminta salinan data Anda, memperbaiki informasi yang salah, atau meminta data dihapus. Jelaskan permintaan Anda dan sertakan nomor pesanan jika ada.")}</p>
+      <p>{t("Admin mungkin perlu memastikan data itu milik Anda. Data seperti bukti transaksi bisa tetap disimpan jika diwajibkan oleh hukum.")}</p>
+      <a class="btn btn-outline" href={whatsappHref(contact.whatsapp, privacyMessage)} data-whatsapp-launch data-whatsapp-message={privacyMessage} aria-haspopup="dialog">
+        {t("Hubungi admin soal data")}
+      </a>
+      <div class="help-links">
+        {supportEmailHref && <a class="text-link" href={supportEmailHref}>{t("Kirim email ke layanan pelanggan")}</a>}
+        <a class="text-link" href={privacyRule}>{t("UU Pelindungan Data Pribadi")}</a>
+      </div>
+    </section>
+
+    <section id="informasi-toko" aria-labelledby="merchant-title">
+      <h2 id="merchant-title">{t("Informasi toko")}</h2>
+      <p>{info.legalName || "Aesluxindo"}</p>
+      <address>{storeAddress}</address>
+      {info.businessNumber && <p>{t("NIB")} {info.businessNumber}</p>}
+      <a class="text-link" href="/kontak#lokasi">{t("Lihat lokasi toko")}</a>
+    </section>
+  </div>
+</Layout>
+
+<style>
+  .help-center { width: min(100% - 32px, 790px); padding-block: clamp(28px, 6vw, 68px); }
+  header { margin-bottom: 22px; }
+  nav, .help-links { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 8px; }
+  nav a, .text-link { display: inline-flex; min-height: 44px; align-items: center; color: var(--green); text-underline-offset: 4px; font-weight: 700; }
+  section { padding: clamp(17px, 4vw, 28px); margin-top: 14px; border: 1px solid var(--green-border); border-radius: 18px; background: var(--surface); overflow-wrap: anywhere; }
+  section, #alamat-pengaduan { scroll-margin-block-start: 115px; }
+  section h2 { font-size: clamp(20px, 4vw, 25px); margin-bottom: 10px; }
+  section h3 { margin-block: 15px 5px; font-size: 1rem; }
+  section :is(p, li, dd, address) { color: var(--green-soft); }
+  section :is(ul, ol) { margin-block: 8px; padding-inline-start: 22px; }
+  section li + li, section p + p { margin-top: 7px; }
+  .complaint-contacts { list-style: none; padding-inline-start: 0; }
+  .complaint-contacts bdi { font-weight: 700; white-space: nowrap; }
+  .contact-detail { margin-top: 14px; }
+  .contact-detail address { white-space: pre-wrap; }
+  .contact-detail > a + :is(a, address) { display: flex; }
+  .help-details { display: grid; gap: 10px; margin-block: 12px 0; }
+  .help-details dt { font-weight: 700; }
+  .help-details dd { margin: 2px 0 0; white-space: pre-wrap; }
+  .store-fact { white-space: pre-wrap; margin-top: 9px; }
+  address { font-style: normal; }
+  .btn { margin-top: 12px; }
+</style>

@@ -1,0 +1,68 @@
+---
+import Pagination from "../../../components/Pagination.astro";
+import SearchField from "../../../components/SearchField.astro";
+import AdminLayout from "../../../layouts/AdminLayout.astro";
+import { listOrders, orderDate, orderDetailHref, orderFilters, orderListHref, orderNumber, orderSourceLabel, orderStatus, orderStatusLabel, readOrderList } from "../../../lib/orders";
+import { adminTranslator } from "../../../lib/admin-language";
+const t = adminTranslator(Astro.locals.adminLanguage);
+
+const context = readOrderList(Astro.url.searchParams);
+const { filter, query } = context;
+const orders = listOrders(context);
+const pageLink = (page: number) => orderListHref({ ...context, page });
+---
+<AdminLayout title={t("Pesanan | Admin Aesluxindo")} activeMenu="pesanan">
+  <div class="container">
+    <header class="orders-heading">
+      <h1>{t("Pesanan")}</h1>
+      <a class="btn btn-primary" href="/admin/pesanan/baru" data-tour-target="record-order">{t("+ Catat Pesanan")}</a>
+    </header>
+    <form class="order-filters" action="/admin/pesanan" role="search">
+      <label for="orderSearch">{t("Cari pembeli atau no. pesanan")}</label>
+      <SearchField id="orderSearch" name="q" value={query} />
+      <input type="hidden" name="status" value={filter} />
+    </form>
+    <nav class="admin-filter-grid order-status-filters" aria-label={t("Status pesanan")}>
+      {Object.entries(orderFilters).map(([key, label]) => (
+        <a class="filter-chip" href={orderListHref({ ...context, page: 1, filter: key as keyof typeof orderFilters })} aria-current={key === filter ? "page" : undefined}>{t(label)}</a>
+      ))}
+    </nav>
+    {orders.rows.length > 0 ? (
+      <ul class="panel-section order-list" aria-label={t("Daftar pesanan")}>
+        {orders.rows.map((order) => (
+          <li>
+            <a href={orderDetailHref(order.id, { ...context, page: orders.page })}>
+              <span><strong>{order.reference}</strong><small>{orderNumber(order.id)} · {t(orderSourceLabel(order.channel))} · {order.units} {t("unit")}</small></span>
+              <span class="order-meta"><strong class:list={["order-status", orderStatus(order)]}>{t(orderStatusLabel(order))}</strong><small>{orderDate(order.created_at, Astro.locals.adminLanguage)}</small></span>
+              <span class="order-arrow" aria-hidden="true">›</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    ) : <p class="no-orders">{t(query ? "Pesanan tidak ditemukan." : "Belum ada pesanan pada status ini.")}</p>}
+    <Pagination label="Halaman pesanan" current={orders.page} count={orders.count} href={pageLink} />
+  </div>
+</AdminLayout>
+
+<style>
+  .orders-heading { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 12px; }
+  .order-filters { width: min(100%, 460px); display: grid; gap: 5px; margin-block: 18px; }
+  .order-status-filters { --filter-columns: 3; margin-bottom: 18px; }
+  .order-list { padding: 0; margin: 0; list-style: none; overflow: hidden; }
+  .order-list li + li { border-top: 1px solid var(--green-border); }
+  .order-list a { display: grid; grid-template-columns: minmax(0, 1fr) auto 12px; align-items: center; gap: 11px 20px; padding: 15px clamp(14px, 3vw, 23px); color: var(--green); text-decoration: none; }
+  .order-list a:hover { background: var(--admin-surface-hover); }
+  .order-list a:focus-visible { outline-offset: -4px; }
+  .order-list small { display: block; color: var(--green-soft); font-size: 13px; }
+  .order-meta { text-align: end; }
+  .order-arrow { font-size: 24px; }
+  .order-list :is(strong, small) { overflow-wrap: anywhere; }
+  .no-orders { color: var(--green-soft); }
+  @media (max-width: 590px) {
+    .orders-heading .btn { padding-inline: 12px; font-size: .82rem; }
+
+    .order-list a { grid-template-columns: minmax(0,1fr) 12px; }
+    .order-meta { grid-column: 1; text-align: start; }
+    .order-arrow { grid-area: 1 / 2 / 3 / 3; }
+  }
+</style>

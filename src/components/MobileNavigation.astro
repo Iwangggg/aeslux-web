@@ -1,0 +1,200 @@
+---
+import Icon from "./Icon.astro";
+
+const icons = { beranda: "home", katalog: "box", tentang: "info", kontak: "pin" } as const;
+
+interface Props {
+  current: keyof typeof icons;
+  items: { key: string; href: string; name: string; mobileName?: string }[];
+}
+
+const { items, current } = Astro.props;
+const currentIndex = items.findIndex((item) => item.key === current);
+const slideDurationMs = 180;
+import { adminTranslator } from "../lib/admin-language";
+const t = adminTranslator(Astro.locals.adminLanguage);
+---
+
+<nav class="mobile-nav" aria-label={t("Navigasi utama")}>
+  <div class="mobile-track" data-slide-duration={slideDurationMs} style={`--position: ${currentIndex * 100}%; --slide-duration: ${slideDurationMs}ms`}>
+    <span class="mobile-glass" aria-hidden="true"></span>
+    {items.map(({ key, href, name, mobileName }) => (
+      <a href={href} aria-current={current === key ? "page" : undefined} draggable="false" dir="auto">
+        <Icon name={icons[key as keyof typeof icons]} size={20} />
+        {t(mobileName ?? name)}
+      </a>
+    ))}
+  </div>
+</nav>
+
+<style>
+  .mobile-nav { display: none; }
+
+  :global([data-theme="dark"]) .mobile-nav {
+    background: var(--nav-solid); border-color: var(--nav-border); box-shadow: var(--nav-shadow);
+  }
+  .mobile-track { direction: ltr; }
+  :global([data-theme="dark"]) .mobile-glass {
+    background: var(--surface-hover); border-color: var(--field-border); box-shadow: none;
+  }
+
+  @media (max-width: 630px) {
+    .mobile-nav {
+      display: block;
+      position: fixed;
+      z-index: 24;
+      inset-inline: 0;
+      bottom: max(12px, env(safe-area-inset-bottom, 0px));
+      width: min(420px, calc(100% - 24px));
+      margin-inline: auto;
+      padding: 5px;
+      border: 1px solid #ffffffde;
+      border-radius: 36px;
+      background: linear-gradient(164deg, #fafdf9, #eaf4e7);
+      box-shadow: inset 0 1px 0 #fff, 0 8px 24px #163c2a30;
+    }
+    .mobile-track {
+      position: relative;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      touch-action: pan-y pinch-zoom;
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .mobile-track a {
+      position: relative;
+      display: grid;
+      place-content: center;
+      justify-items: center;
+      gap: 3px;
+      min-height: 54px;
+      padding-block: 5px;
+      border-radius: 29px;
+      color: var(--green);
+      font-size: 12px;
+      font-weight: 750;
+      line-height: 1.25;
+      text-decoration: none;
+      white-space: normal; text-align: center; overflow-wrap: anywhere;
+    }
+    .mobile-glass {
+      position: absolute;
+      inset: 0 auto 0 0;
+      width: 25%;
+      border: 1px solid #ffffffeb;
+      border-radius: 28px;
+      background: radial-gradient(ellipse at 22% 0%, #fff 0%, #fff0 65%),
+        linear-gradient(175deg, #eaf7e8d9, #acd3b2a6 60%, #e7f6e8e6);
+      box-shadow: inset 0 1px 1px #fff, inset 0 -2px 4px #4e875934, 0 2px 7px #23493244;
+      pointer-events: none;
+      transform: translate3d(var(--position), 0, 0);
+      transition: transform var(--slide-duration) cubic-bezier(.2, .7, .25, 1);
+    }
+    .mobile-track[data-dragging] .mobile-glass {
+      transition: none;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .mobile-glass { transition: none !important; }
+  }
+</style>
+
+<script>
+  const track = document.querySelector<HTMLElement>(".mobile-track");
+  if (track) {
+    const links = Array.from(track.querySelectorAll("a"));
+    const active = links.findIndex((link) => link.getAttribute("aria-current") === "page");
+    const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+    const slideDuration = Number(track.dataset.slideDuration);
+    let gesture: { id: number; x: number; y: number; step: number; dragging: boolean } | undefined;
+    let navigationTimer: number | undefined;
+    let suppressClick = false;
+
+    const place = (position: number) => track.style.setProperty("--position", `${position * 100}%`);
+    const clearGesture = () => {
+      gesture = undefined;
+      track.removeAttribute("data-dragging");
+    };
+    const positionAt = (x: number, start: { x: number; step: number }) => {
+      return Math.max(0, Math.min(links.length - 1, active + (x - start.x) / start.step));
+    };
+    const select = (index: number) => {
+      place(index);
+      window.clearTimeout(navigationTimer);
+      navigationTimer = undefined;
+      if (index === active) return;
+      const destination = links[index].href;
+      if (reducedMotion.matches || !(slideDuration > 0)) {
+        location.assign(destination);
+        return;
+      }
+      // Allow the browser to paint the settled indicator before leaving the page.
+      navigationTimer = window.setTimeout(() => location.assign(destination), slideDuration + 40);
+    };
+    const cancelGesture = (event: PointerEvent) => {
+      if (gesture?.id !== event.pointerId) return;
+      clearGesture();
+      place(active);
+    };
+    track.addEventListener("pointerdown", (event) => {
+      if (!event.isPrimary || event.button !== 0) return;
+      suppressClick = false;
+      if (navigationTimer !== undefined) return;
+      const step = track.getBoundingClientRect().width / links.length;
+      if (step > 0) gesture = { id: event.pointerId, x: event.clientX, y: event.clientY, step, dragging: false };
+    });
+    track.addEventListener("pointermove", (event) => {
+      if (!gesture || event.pointerId !== gesture.id) return;
+      if (!gesture.dragging) {
+        const dx = Math.abs(event.clientX - gesture.x);
+        const dy = Math.abs(event.clientY - gesture.y);
+        if (dy >= 8 && dy >= dx) return cancelGesture(event);
+        if (dx < 8 || dx <= dy) return;
+        gesture.dragging = true;
+        track.setPointerCapture(event.pointerId);
+        track.setAttribute("data-dragging", "");
+      }
+      place(positionAt(event.clientX, gesture));
+    });
+    track.addEventListener("pointerup", (event) => {
+      if (!gesture || event.pointerId !== gesture.id) return;
+      const selection = gesture.dragging ? Math.round(positionAt(event.clientX, gesture)) : undefined;
+      clearGesture();
+      if (selection !== undefined) {
+        suppressClick = true;
+        select(selection);
+      }
+    });
+    track.addEventListener("pointercancel", cancelGesture);
+    track.addEventListener("lostpointercapture", (event) => {
+      if (event.target === track) cancelGesture(event);
+    });
+    track.addEventListener("pointerleave", (event) => {
+      if (!gesture?.dragging) cancelGesture(event);
+    });
+    track.addEventListener("dragstart", (event) => event.preventDefault());
+    track.addEventListener("click", (event) => {
+      if (suppressClick && event.detail > 0) {
+        event.preventDefault();
+        suppressClick = false;
+        return;
+      }
+      if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      const index = links.findIndex((link) => link.contains(event.target as Node));
+      if (index < 0) return;
+      if (index === active && navigationTimer === undefined) return;
+      event.preventDefault();
+      select(index);
+    });
+    addEventListener("pageshow", (event) => {
+      if (!event.persisted) return;
+      window.clearTimeout(navigationTimer);
+      navigationTimer = undefined;
+      suppressClick = false;
+      clearGesture();
+      place(active);
+    });
+  }
+</script>

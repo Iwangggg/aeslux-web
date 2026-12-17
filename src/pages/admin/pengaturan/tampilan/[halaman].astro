@@ -1,0 +1,152 @@
+---
+import AdminLayout from "../../../../layouts/AdminLayout.astro";
+import StoreSettingsMenu from "../../../../components/StoreSettingsMenu.astro";
+import PhotoEditor from "../../../../components/PhotoEditor.astro";
+import { adminTranslator } from "../../../../lib/admin-language";
+import { heroPhotoUrl } from "../../../../lib/hero-photo";
+import { maxPhotoRequestBytes } from "../../../../lib/photo-limits";
+import { storeContent, storePages, saveStoreContent, type StorePage } from "../../../../lib/landing";
+import { saveNoticeFor } from "../../../../lib/save-navigation";
+
+const t = adminTranslator(Astro.locals.adminLanguage);
+const hub = "/admin/pengaturan/tampilan";
+const page = Astro.params.halaman as StorePage;
+if (!Object.hasOwn(storePages, page)) return Astro.redirect(hub);
+
+const config = storePages[page];
+const pageUrl = `${hub}/${page}`;
+const section = Astro.url.searchParams.get("bagian");
+const group = config.groups.find(({ id }) => id === section);
+if (section && !group) return Astro.redirect(pageUrl);
+const supportsPhoto = page === "beranda" && group?.fields.some(({ key }) => key === "imageUrl");
+const uploadedPhoto = supportsPhoto ? heroPhotoUrl() : "";
+
+let content: Record<string, string> = group ? storeContent(page) : {};
+let error: string | undefined;
+if (Astro.request.method === "POST") {
+  if (!group) return new Response(null, { status: 405 });
+  if (Number(Astro.request.headers.get("content-length")) > maxPhotoRequestBytes) {
+    return new Response(t("Ukuran foto maksimal 3 MB."), { status: 413 });
+  }
+  const form = await Astro.request.formData().catch(() => null);
+  if (!form) return new Response(t("Formulir belum dapat dibaca."), { status: 400 });
+  const result = await saveStoreContent(page, group, form, t);
+  if (!result.error) {
+    const target = `${pageUrl}?bagian=${group.id}`;
+    Astro.session?.set("saveNotice", saveNoticeFor(target, "Perubahan tampilan berhasil disimpan."));
+    return Astro.redirect(target, 303);
+  }
+  content = result.content;
+  error = result.error;
+  Astro.response.status = 400;
+}
+
+const menus = config.groups.map(({ id, title }) => ({ href: `${pageUrl}?bagian=${id}`, title }));
+if (page === "beranda") menus.push({ href: "/admin/pengaturan/barang-pilihan", title: "Pilih barang yang ditampilkan" });
+if (page === "katalog") menus.push({ href: "/admin/barang", title: "Kelola data, harga, dan foto barang" });
+if (page === "kontak") {
+  menus.push(
+    { href: "/admin/pengaturan/kontak", title: "Kelola alamat, Google Maps, dan tautan penjualan" },
+    { href: "/admin/ulasan", title: "Kelola ulasan pelanggan" },
+  );
+}
+---
+<AdminLayout title={t(group?.title ?? config.title)} activeMenu="pengaturan">
+  <div class="container settings-editor">
+    {group ? (
+      <>
+        <a class="text-link" href={pageUrl}>← {t(config.title)}</a>
+        <h1>{t(group.title)}</h1>
+        <p>{t("Perubahan langsung tampil di toko setelah disimpan.")}</p>
+        <form class="form-panel settings-fields content-fields" method="post" enctype={supportsPhoto ? "multipart/form-data" : undefined}>
+          {error && <p class="form-error" role="alert">{error}</p>}
+          {group.fields.map(({ key, label, note, limit, type, required }) => (
+            <div class="content-field">
+              <div class="field-header">
+                <label for={key}>{t(label)}</label>
+                <div class="field-note">
+                  <button type="button" aria-expanded="false" aria-controls={`${key}-note`} aria-label={t("Petunjuk untuk {field}", { field: t(label) })}><span aria-hidden="true">!</span></button>
+                  <p id={`${key}-note`}>{t(note)}</p>
+                </div>
+              </div>
+              {type === "textarea" ? (
+                <textarea id={key} name={key} maxlength={limit} required={required} rows="3">{content[key]}</textarea>
+              ) : (
+                <input id={key} name={key} type={type} value={content[key]} maxlength={limit} required={required} />
+              )}
+              {supportsPhoto && key === "imageUrl" && (
+                <div class="content-field">
+                  {uploadedPhoto && <img class="current-hero-photo" src={uploadedPhoto} alt={t("Foto pembuka yang tampil di toko")} />}
+                  <label for="heroPhoto">{t("Unggah foto pembuka")}</label>
+                  <input id="heroPhoto" name="heroPhoto" type="file" accept="image/jpeg,image/png,image/webp" />
+                  <small>{t("Foto unggahan dipakai lebih dulu. JPG, PNG, atau WebP, maksimal 3 MB.")}</small>
+                  <PhotoEditor inputId="heroPhoto" crop="wide" />
+                  {uploadedPhoto && <label class="remove-hero"><input type="checkbox" name="removeHeroPhoto" value="yes" /> {t("Hapus foto unggahan")}</label>}
+                </div>
+              )}
+            </div>
+          ))}
+          <div class="settings-actions">
+            <button type="submit" class="btn btn-primary">{t("Simpan Perubahan")}</button>
+            <a class="btn btn-outline" href={group.id === "informasi-toko" ? "/bantuan" : config.path}>{t("Lihat halaman toko")}</a>
+          </div>
+        </form>
+      </>
+    ) : (
+      <>
+        <a class="text-link" href={hub}>← {t("Tampilan halaman toko")}</a>
+        <h1>{t(config.title)}</h1>
+        <p>{t(config.description)}</p>
+        <StoreSettingsMenu items={menus} />
+      </>
+    )}
+  </div>
+</AdminLayout>
+
+<style>
+  .content-fields { display: grid; gap: 17px; min-width: 0; }
+  .content-field { display: grid; gap: 5px; min-width: 0; }
+  .content-field :is(input, textarea) { width: 100%; }
+  .content-field .remove-hero input { width: auto; }
+  .current-hero-photo { display: block; width: 100%; max-height: 12rem; object-fit: cover; border-radius: .75rem; margin-top: .5rem; }
+  .field-header { display: grid; grid-template-columns: minmax(0, 1fr) 36px; gap: 8px; align-items: center; }
+  .field-header label { font-weight: 700; overflow-wrap: anywhere; }
+  .field-note { position: relative; }
+  .field-note button {
+    display: grid; place-items: center; width: 36px; height: 36px; border-radius: 8px;
+    color: var(--green); background: transparent; border: 0; cursor: pointer; -webkit-tap-highlight-color: transparent;
+  }
+  .field-note button span {
+    display: grid; place-items: center; width: 22px; height: 22px;
+    border: 1px solid var(--green-border); border-radius: 50%; background: var(--surface-soft); font-weight: 750;
+  }
+  .field-note p {
+    position: absolute; z-index: 2; inset-inline-end: 0; inset-block-start: 100%;
+    width: min(250px, calc(100vw - 88px)); margin: 0; padding: 10px 12px;
+    border: 1px solid var(--green-border); border-radius: 10px;
+    background: var(--surface); color: var(--ink); font-size: .875rem;
+    box-shadow: var(--shadow); overflow-wrap: anywhere; visibility: hidden;
+  }
+  .field-note button[aria-expanded="true"] + p { visibility: visible; }
+  @media (hover: hover) {
+    .field-note:hover > p { visibility: visible; pointer-events: none; }
+  }
+  @media (hover: none) {
+    .field-note { display: contents; }
+    .field-note p { position: static; display: none; grid-column: 1 / -1; width: auto; box-shadow: none; }
+    .field-note button[aria-expanded="true"] + p { display: block; }
+  }
+</style>
+
+<script>
+  const controls = document.querySelectorAll<HTMLButtonElement>(".field-note button");
+  document.addEventListener("click", (event) => {
+    controls.forEach((control) => {
+      const wasOpen = control.getAttribute("aria-expanded") === "true";
+      control.setAttribute("aria-expanded", String(control.contains(event.target as Node) && !wasOpen));
+    });
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") controls.forEach((control) => control.setAttribute("aria-expanded", "false"));
+  });
+</script>

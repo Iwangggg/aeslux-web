@@ -1,0 +1,229 @@
+---
+import Pagination from "../../components/Pagination.astro";
+import ProductSearchNotice from "../../components/ProductSearchNotice.astro";
+import ReportDownload from "../../components/ReportDownload.astro";
+import SearchField from "../../components/SearchField.astro";
+import AdminLayout from "../../layouts/AdminLayout.astro";
+import { stockExportEnabled } from "../../lib/site-features";
+import { adminTranslator } from "../../lib/admin-language";
+const t = adminTranslator(Astro.locals.adminLanguage);
+const admin = await Astro.session?.get("admin");
+---
+
+<AdminLayout title={t("Daftar Barang — Admin Aesluxindo")} activeMenu="barang">
+  <div class="container">
+    <div class="page-head">
+      <div>
+        <h1>{t("Daftar Barang")}</h1>
+      </div>
+      <div class="page-actions">
+        {admin && stockExportEnabled() && <ReportDownload />}
+        <a class="btn btn-outline" href="/admin/pesanan/baru">{t("Catat Pesanan")}</a>
+        <a class="btn btn-primary" href="/admin/tambah">{t("+ Tambah Barang")}</a>
+      </div>
+    </div>
+
+    <div class="toolbar">
+      <form class="barang-search" role="search">
+        <SearchField id="searchBarang" name="q" value={Astro.url.searchParams.get("q")?.slice(0, 120)} placeholder={t("Cari nama, kode, atau kategori")} label={t("Cari barang")} />
+        <ProductSearchNotice id="barangCorrection" />
+      </form>
+      <span id="barangTotalLabel" class="count-label" aria-live="polite">{t("Memuat barang…")}</span>
+    </div>
+
+    <p class="form-error" id="barangError" role="alert" hidden></p>
+    <div id="barangTable" class="table-area" tabindex="-1" hidden>
+      <table class="barang-table" role="table" aria-label={t("Daftar barang")}>
+        <thead class="table-head" role="rowgroup">
+          <tr role="row">
+            <th scope="col" role="columnheader">{t("Barang")}</th>
+            <th scope="col" role="columnheader">{t("Kategori")}</th>
+            <th scope="col" role="columnheader">{t("Harga")}</th>
+            <th scope="col" role="columnheader">{t("Stok Fisik")}</th>
+            <th scope="col" role="columnheader">{t("Tindakan")}</th>
+          </tr>
+        </thead>
+        <tbody id="barangList" role="rowgroup"></tbody>
+      </table>
+    </div>
+
+    <div id="emptyBarang" class="empty-state" tabindex="-1" hidden>
+      <p>{t("Tidak ada barang yang ditemukan.")}</p>
+    </div>
+    <Pagination id="productPages" label="Halaman daftar barang" />
+  </div>
+</AdminLayout>
+
+<style>
+  .page-head, .toolbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.75rem; }
+  .page-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+  .toolbar { margin-block: 1rem; }
+  .barang-search { width: min(100%, 21.875rem); }
+  :is(#barangTable, #emptyBarang, #barangCorrection) { scroll-margin-top: 4.75rem; }
+  .count-label, .empty-state { color: var(--green-soft); font-size: 0.875rem; }
+  .empty-state { padding: 1.75rem 0; }
+  .form-error { margin-block: 0.75rem; }
+
+  .table-area { container-type: inline-size; }
+  .barang-table { width: 100%; border-spacing: 0; border: 1px solid var(--green-border); border-radius: 1.125rem; background: var(--admin-surface); }
+  .table-head { background: var(--mint); color: var(--green); }
+  .table-head th { padding: 0.6875rem 0.75rem; text-align: left; font-size: 0.875rem; }
+  .table-head th:first-child { border-start-start-radius: 1.0625rem; }
+  .table-head th:last-child { border-start-end-radius: 1.0625rem; }
+  .barang-table :global(.barang-row > *) { padding: 0.75rem; border-block-start: 1px solid var(--green-border); text-align: left; vertical-align: middle; }
+  .barang-table :global(.barang-identity) { display: flex; align-items: center; gap: 0.625rem; text-decoration: none; min-width: 0; color: var(--green); }
+  .barang-table :global(.barang-identity:hover strong) { text-decoration: underline; }
+  .barang-table :global(.barang-thumb) { flex: 0 0 3.375rem; width: 3.375rem; height: 3rem; border-radius: 0.5rem; background: var(--mint); object-fit: cover; }
+  .barang-table :global(.barang-code) { display: block; color: var(--green-soft); font-size: 0.8125rem; font-weight: 500; }
+  .barang-table :global(.barang-category) { min-width: 0; color: var(--green-soft); }
+  .barang-table :global(.barang-stock), .barang-table :global(.barang-price) { font-weight: 750; font-variant-numeric: tabular-nums; }
+  .barang-table :global(.stock-alert) { display: block; color: var(--admin-critical); font-size: 0.75rem; }
+  .barang-table :global(.barang-action-group) { display: flex; flex-wrap: wrap; gap: 0.4375rem; }
+  .barang-table :global(.barang-action-group .btn) { min-height: 2.75rem; padding: 0.4375rem 0.75rem; font-size: 0.875rem; border-radius: 0.5625rem; white-space: nowrap; }
+  .barang-table :global(.del-btn) { color: var(--admin-critical); border-color: var(--admin-critical-border); background: var(--admin-critical-background); }
+  .barang-table :global(.del-btn:hover) { text-decoration: underline; }
+  .barang-table :global(.barang-label) { display: none; }
+
+  @container (max-width: 660px) {
+    .barang-table { display: block; border: 0; background: transparent; }
+    .table-head { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .barang-table tbody { display: grid; gap: 0.75rem; }
+    .barang-table :global(.barang-row) {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.6875rem 0.75rem;
+      padding: 0.8125rem;
+      border: 1px solid var(--green-border);
+      border-radius: 1rem;
+      background: var(--admin-surface);
+    }
+    .barang-table :global(.barang-row > *) { display: block; border: 0; padding: 0; }
+    .barang-table :global(.barang-product), .barang-table :global(.barang-category), .barang-table :global(.barang-actions) { grid-column: 1 / -1; }
+    .barang-table :global(.barang-label) { display: block; color: var(--green-soft); font-size: 0.75rem; font-weight: 650; }
+    .barang-table :global(.barang-category) { padding-block: 0.5625rem; border-block: 1px solid var(--green-border); }
+    .barang-table :global(.barang-action-group) { display: grid; grid-template-columns: 1fr 1fr; }
+  }
+
+  @media (max-width: 480px) {
+    .toolbar { gap: 0.4375rem; }
+    .toolbar input { width: 100%; }
+    .page-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
+    .page-actions .btn { padding-inline: 0.5rem; font-size: .83rem; }
+    .page-actions .btn-primary { grid-column: 1 / -1; }
+  }
+</style>
+
+<script>
+  import { createPagination } from "../../lib/browser-pagination";
+  import { browserAdminTranslator } from "../../lib/browser-language";
+  import { watchProducts, saveProduct, type CatalogProduct } from "../../lib/catalog-client";
+  import { showSaveNotice } from "../../lib/save-navigation";
+  import { searchProducts as findProducts, showSearchCorrection } from "../../lib/product-search";
+  import { stockLabels, stockStatus } from "../../lib/stock";
+  const t = browserAdminTranslator();
+  if (window.location.hash === "#ulasan") window.location.replace("/admin/ulasan");
+  const table = document.getElementById("barangTable")!;
+  const pagination = createPagination(document.getElementById("productPages")!, table, 12, render);
+  const listEl = document.getElementById("barangList")!;
+  const emptyEl = document.getElementById("emptyBarang")!;
+  const searchEl = document.querySelector<HTMLInputElement>("#searchBarang");
+  const countLabel = document.getElementById("barangTotalLabel")!;
+
+  let query = (searchEl?.value ?? "").trim();
+  let exactOnly = false;
+  const notice = document.getElementById("barangCorrection");
+
+  let products: CatalogProduct[] = [];
+  const error = document.getElementById("barangError");
+  function reportError(failure: unknown) {
+    if (!error) return;
+    error.hidden = false;
+    error.textContent = t(failure instanceof Error ? failure.message : "Data barang belum dapat dimuat.");
+  }
+  const entities: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;" };
+  const esc = (value: string) => value.replace(/[&<>"']/g, (character) => entities[character]);
+
+  function render() {
+    const { items: filtered, corrected } = findProducts(products, query, exactOnly);
+    showSearchCorrection(notice, query, corrected, t);
+    countLabel.textContent = t("{name} barang", { name: filtered.length });
+    table.hidden = filtered.length === 0;
+    emptyEl.hidden = filtered.length > 0;
+
+    listEl.innerHTML = pagination.visible(filtered)
+      .map((item) => {
+        const detailUrl = `/admin/detail?id=${encodeURIComponent(item.id)}`;
+        const name = esc(item.name);
+        const image = item.image
+          ? `<img class="barang-thumb" src="${esc(item.image)}" alt="" loading="lazy" width="54" height="48" />`
+          : '<span class="barang-thumb" aria-hidden="true"></span>';
+        const status = stockStatus(item);
+        return `
+          <tr class="barang-row" role="row">
+            <th scope="row" role="rowheader" class="barang-product">
+              <a href="${detailUrl}" class="barang-identity">
+                ${image}<span><strong>${name}</strong><small class="barang-code">${esc(item.id)}</small></span>
+              </a>
+            </th>
+            <td class="barang-category" role="cell"><span class="barang-label" aria-hidden="true">${t("Kategori")}</span>${esc(item.category)}</td>
+            <td class="barang-price" role="cell"><span class="barang-label" aria-hidden="true">${t("Harga")}</span>${esc(item.price)}</td>
+            <td class="barang-stock" role="cell"><span class="barang-label" aria-hidden="true">${t("Stok Fisik")}</span>${item.stock} ${t("unit")}${status !== "safe" ? `<small class="stock-alert">${t(stockLabels[status])}</small>` : ""}</td>
+            <td class="barang-actions" role="cell">
+              <div class="barang-action-group">
+                <a class="btn btn-outline" href="${detailUrl}" aria-label="${esc(t("Edit {name}", { name: item.name }))}">Edit</a>
+                <button type="button" class="btn del-btn" data-delete="${esc(item.id)}" aria-label="${esc(t("Hapus {name}", { name: item.name }))}">${t("Hapus")}</button>
+              </div>
+            </td>
+          </tr>
+        `;
+      })
+      .join("");
+
+    listEl.querySelectorAll<HTMLButtonElement>("[data-delete]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const item = products.find((product) => product.id === btn.getAttribute("data-delete"));
+        if (!item || !confirm(t('Hapus "{name}" dari katalog?', { name: item.name }))) return;
+        btn.disabled = true;
+        try {
+          await saveProduct({ action: "delete", currentId: item.id, revision: String(item.revision) });
+          products = products.filter((product) => product.id !== item.id);
+          render();
+          showSaveNotice(t("Barang berhasil dihapus dari katalog."));
+        } catch (failure) {
+          reportError(failure);
+          btn.disabled = false;
+        }
+      });
+    });
+  }
+
+  function searchProducts() {
+    query = (searchEl?.value ?? "").trim();
+    exactOnly = false;
+    pagination.reset();
+    render();
+  }
+
+  notice?.querySelector("button")?.addEventListener("click", () => {
+    exactOnly = true;
+    pagination.reset();
+    render();
+    (table.hidden ? emptyEl : table).focus();
+  });
+  searchEl?.addEventListener("input", searchProducts);
+  searchEl?.form?.addEventListener("submit", (event) => {
+    event.preventDefault();
+    searchProducts();
+    const result = notice && !notice.hidden ? notice : table.hidden ? emptyEl : table;
+    result.focus({ preventScroll: true });
+    result.scrollIntoView({ block: "start" });
+  });
+
+  watchProducts((items) => {
+    products = items;
+    render();
+  }, () => {
+    countLabel.textContent = t("Daftar belum dimuat");
+    reportError("Daftar barang belum dapat dimuat.");
+  });
+</script>

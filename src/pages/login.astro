@@ -1,0 +1,68 @@
+---
+import PasswordField from "../components/PasswordField.astro";
+import { randomUUID } from "node:crypto";
+import { canRegisterAdmin, demoAdmin, maxAdminPasswordLength, publicAdminDemo, verifyAdmin } from "../lib/admin-auth";
+import { adminHome, saveNoticeFor } from "../lib/save-navigation";
+import { googleClient } from "../lib/google-auth";
+import AdminAccess from "../components/AdminAccess.astro";
+import Icon from "../components/Icon.astro";
+import { adminTranslator } from "../lib/admin-language";
+const t = adminTranslator(Astro.locals.adminLanguage);
+
+Astro.response.headers.set("Cache-Control", "no-store");
+if (await Astro.session?.get("admin")) return Astro.redirect(adminHome);
+const canRegister = canRegisterAdmin();
+const notice = Astro.request.method === "GET" ? await Astro.session?.get("loginNotice") : undefined;
+if (notice) Astro.session?.delete("loginNotice");
+if (notice === "registered") {
+  Astro.session?.set("saveNotice", saveNoticeFor("/login" + Astro.url.search, "Akun berhasil dibuat. Masuk dengan username dan kata sandi yang baru kamu buat."));
+}
+const googleNotices = {
+  "google-email": "Gunakan akun Google yang alamat emailnya sama dengan email admin.",
+  "google-retry": "Masuk dengan Google belum berhasil. Silakan coba lagi.",
+};
+const googleEnabled = Boolean(googleClient(Astro.site));
+let error = false;
+let username = "";
+
+if (Astro.request.method === "POST") {
+  const form = await Astro.request.formData();
+  username = String(form.get("username") ?? "").trim().slice(0, 121);
+  const password = String(form.get("password") ?? "");
+  const admin = Astro.session && await verifyAdmin(username, password);
+  if (Astro.session && admin) {
+    await Astro.session.regenerate();
+    Astro.session.delete("adminDemo");
+    Astro.session.set("admin", admin);
+    Astro.session.set("adminWelcome", true);
+    return Astro.redirect(adminHome, 303);
+  }
+  if (Astro.session && publicAdminDemo && username === "admin" && password === "admin") {
+    await Astro.session.regenerate();
+    Astro.session.set("adminDemo", randomUUID());
+    Astro.session.set("adminWelcome", true);
+    return Astro.redirect(adminHome, 303);
+  }
+  Astro.response.status = 401;
+  error = true;
+}
+---
+<AdminAccess title={t("Masuk Pengelola | Aesluxindo")} heading={t("Masuk Pengelola")} description={t("Masuk untuk mengelola barang, pesanan, dan pengaturan toko.")}>
+  <form method="post" action="/login" autocomplete="on">
+    {error && (
+      <p class="auth-message" id="login-error" role="alert"><strong>{t("Gagal masuk.")}</strong> {t("Username atau kata sandi salah. Silakan coba lagi.")}</p>
+    )}
+    {(notice === "google-email" || notice === "google-retry") && <p class="auth-message" role="alert">{t(googleNotices[notice])}</p>}
+    <label for="username">{t("Username")}</label>
+    <input id="username" name="username" value={username} autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="120" aria-invalid={error || undefined} aria-describedby={error ? "login-error" : undefined} />
+    <label for="password">{t("Kata sandi")}</label>
+    <PasswordField id="password" name="password" autocomplete="current-password" autocapitalize="none" spellcheck="false" required maxlength={maxAdminPasswordLength} aria-invalid={error || undefined} aria-describedby={error ? "login-error" : undefined} />
+    <button class="btn btn-primary" type="submit">{t("Masuk")} <Icon name="login" size={18} /></button>
+    {(demoAdmin || publicAdminDemo) && <p class="auth-info">{t("Akun demo")} <strong>{t("admin")}</strong> / <strong>{t("admin")}</strong>{publicAdminDemo && " untuk mencoba panel dengan data latihan"}</p>}
+  </form>
+  {googleEnabled && <a class="btn btn-outline auth-provider" href="/auth/google">{t("Masuk dengan Google")} <Icon name="login" size={17} /></a>}
+  <div class="auth-links">
+    {canRegister && <p>{t("Punya kode undangan pengelola?")} <a class="text-link" href="/daftar">{t("Daftar Pengelola")}</a></p>}
+    <a class="text-link" href="/">{t("← Kembali ke beranda")}</a>
+  </div>
+</AdminAccess>

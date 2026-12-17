@@ -1,0 +1,95 @@
+---
+import Layout from "../layouts/Layout.astro";
+import Icon from "../components/Icon.astro";
+import LocationMap from "../components/LocationMap.astro";
+import CustomerFeedback from "../components/CustomerFeedback.astro";
+import { getContact } from "../lib/site-contact";
+
+const contact = await getContact();
+import { adminTranslator } from "../lib/admin-language";
+import { storeContent } from "../lib/landing";
+const t = adminTranslator(Astro.locals.adminLanguage);
+const copy = storeContent("kontak");
+const questions = [
+  [copy.questionOne, copy.answerOne],
+  [copy.questionTwo, copy.answerTwo],
+  [copy.questionThree, copy.answerThree],
+  [copy.questionFour, copy.answerFour],
+];
+---
+
+<Layout title={t(copy.browserTitle)} description={t(copy.description)} activePage="kontak">
+  <section class="container contact-head">
+    <h1>{t(copy.heading)}</h1>
+    <p>{t(copy.description)}</p>
+  </section>
+  <section class="container contact-grid" data-reveal>
+    <div class="contact-card glass">
+      <h2>{t(copy.whatsappTitle)}</h2>
+      <p class="form-hint">{t("Pesan dikirim dari WhatsApp.")}</p>
+      <form id="contactForm" method="post">
+        <label for="senderName">{t(copy.senderName)}</label>
+        <input name="name" id="senderName" autocomplete="name" maxlength="120" placeholder={t(copy.senderNameHint)} required />
+        <label for="senderVehicle">{t(copy.senderVehicle)}</label>
+        <input name="vehicle" id="senderVehicle" maxlength="160" placeholder={t(copy.senderVehicleHint)} required />
+        <label for="senderMessage">{t(copy.senderMessage)}</label>
+        <textarea name="message" id="senderMessage" maxlength="750" required rows="3"></textarea>
+        <button class="btn btn-primary" type="submit" disabled>{t(copy.whatsappSubmit)} <Icon name="external" size={17} /></button>
+      </form>
+      <a class="text-link form-hint" href="/bantuan#pengaduan">{t("Butuh bantuan untuk pesanan?")}</a>
+      <noscript><p>{t("Gunakan tombol Chat WhatsApp untuk mengirim pesan.")}</p></noscript>
+    </div>
+    <section class="contact-card contact-faq glass" id="faq" aria-labelledby="faq-title">
+      <h2 id="faq-title">{t(copy.faqTitle)}</h2>
+      {questions.map(([question, answer]) => (
+        <details>
+          <summary>{t(question)}</summary>
+          <p>{t(answer)}</p>
+        </details>
+      ))}
+    </section>
+  </section>
+  <div class="container location-wrap" id="lokasi"><LocationMap contact={contact} title={t(copy.mapTitle)} directions={t(copy.mapButton)} /></div>
+  <CustomerFeedback copy={copy} />
+</Layout>
+
+<style>
+  .contact-head, .contact-grid { overflow-wrap: anywhere; }
+  .contact-head { padding-block: clamp(24px, 4.5vw, 55px) 26px; }
+  .contact-head p { margin-top: 14px; max-width: 630px; color: var(--green-soft); font-size: 16px; }
+  .contact-grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); gap: 22px; align-items: stretch; padding-top: 26px; }
+  .contact-card { display: grid; align-content: start; justify-items: start; gap: 15px; border-radius: 27px; padding: clamp(22px, 4vw, 42px); }
+  .contact-card p { color: var(--green-soft); }
+  .form-hint { font-size: .875rem; }
+  a.form-hint { display: inline-flex; min-height: 44px; align-items: center; }
+  .location-wrap { margin-top: clamp(22px, 3vw, 34px); }
+  form { display: grid; width: 100%; gap: 8px; }
+  label { font-weight: 750; }
+  form :is(input, textarea) { margin-bottom: 8px; width: 100%; }
+  button { justify-self: start; }
+  .contact-faq { gap: 0; }
+  .contact-faq h2 { margin-bottom: 10px; }
+  details { width: 100%; border-bottom: 1px solid var(--green-border); }
+  summary { min-height: 44px; padding-block: 10px; cursor: pointer; font-weight: 750; }
+  details p { margin-top: 10px; white-space: pre-line; color: var(--green-soft); }
+  details[open] p { margin-bottom: 14px; }
+  @media (max-width: 700px) { .contact-grid { grid-template-columns: minmax(0, 1fr); } }
+</style>
+
+<script>
+  import { openWhatsappDialog } from "../lib/whatsapp-dialog";
+
+  const form = document.querySelector<HTMLFormElement>("#contactForm");
+  form?.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const values = new FormData(form);
+    const message = [
+      "Halo Aesluxindo, saya ingin berkonsultasi.",
+      "Nama: " + values.get("name"),
+      "Kendaraan: " + values.get("vehicle"),
+      "Pertanyaan: " + values.get("message"),
+    ].join("\n");
+    openWhatsappDialog(message);
+  });
+  form?.querySelector("button[type=submit]")?.removeAttribute("disabled");
+</script>

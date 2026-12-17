@@ -1,0 +1,470 @@
+---
+import AdminLayout from "../../layouts/AdminLayout.astro";
+import { saveDestination } from "../../lib/save-navigation";
+import RestockField from "../../components/RestockField.astro";
+import PhotoEditor from "../../components/PhotoEditor.astro";
+import { adminTranslator } from "../../lib/admin-language";
+const t = adminTranslator(Astro.locals.adminLanguage);
+const returnTo = saveDestination(Astro.request.headers.get("referer"), Astro.url, "/admin/barang");
+---
+
+<AdminLayout title={t("Detail & Edit Produk — Admin Aesluxindo")} activeMenu="barang">
+  <div class="container">
+    <div class="page-head">
+      <div>
+        <h1 id="pageTitle">{t("Memuat Produk...")}</h1>
+      </div>
+      <div class="head-actions">
+        <a class="btn btn-outline" href={returnTo}>{t("← Kembali")}</a>
+      </div>
+    </div>
+
+    <p id="detailError" class="form-error" role="alert" tabindex="-1" hidden></p>
+    <div id="notFoundBox" class="not-found" hidden>
+      <h2>{t("Produk tidak ditemukan")}</h2>
+      <p>{t("Produk yang Anda cari mungkin telah dihapus atau kodenya berubah.")}</p>
+      <a class="btn btn-primary" href="/admin/barang">{t("Kembali ke Daftar Barang")}</a>
+    </div>
+
+    <div id="detailContent" class="detail-grid" hidden>
+      <!-- Kartu Ringkasan Visual & Stok Cepat -->
+      <aside class="product-overview">
+        <div class="overview-media">
+          <img id="overviewImage" src="" alt="" />
+        </div>
+
+        <div class="quick-stock-box">
+          <div class="stock-heading">
+            <span class="box-title">{t("Atur stok")}</span>
+            <span id="overviewStatus" class="status-badge"></span>
+          </div>
+          <div class="stock-stepper">
+            <button type="button" id="stockMinusBtn" aria-label={t("Kurangi stok")}>−</button>
+            <strong id="overviewStockCount">0</strong>
+            <button type="button" id="stockPlusBtn" aria-label={t("Tambah stok")}>+</button>
+            <span class="unit-text">{t("unit")}</span>
+          </div>
+        </div>
+
+        <button type="button" id="deleteProductBtn" class="delete-full-btn">
+          {t("Hapus Produk dari Katalog")}
+        </button>
+      </aside>
+
+      <!-- Formulir Edit Detail Produk -->
+      <section class="edit-panel">
+        <div class="panel-head">
+          <h2>{t("Edit barang")}</h2>
+        </div>
+
+        <form id="detailEditForm" data-return-to={returnTo}>
+          <div class="form-row">
+            <label>
+              <span>{t("Nama Barang")}</span>
+              <input id="editName" name="name" type="text" required />
+            </label>
+            <label>
+              <span>{t("Kode Barang")}</span>
+              <input id="editCode" name="id" type="text" required />
+            </label>
+          </div>
+
+          <div class="form-row">
+            <label>
+              <span>{t("Kategori")}</span>
+              <input id="editCategory" name="category" type="text" required />
+            </label>
+            <label>
+              <span>{t("Harga per unit")}</span>
+              <input id="editPrice" name="price" type="text" required />
+            </label>
+          </div>
+
+          <div class="form-row">
+            <label>
+              <span>{t("Stok fisik (unit)")}</span>
+              <input id="editStock" name="stock" type="number" min="0" required />
+            </label>
+            <RestockField />
+          </div>
+          <div class="form-row">
+            <div>
+              <label>
+                <span>{t("Unggah foto baru")}</span>
+                <input id="editImageFile" name="imageFile" type="file" accept="image/jpeg,image/png,image/webp" />
+                <small>{t("JPG, PNG, atau WebP, maksimal 3 MB.")}</small>
+              </label>
+              <PhotoEditor inputId="editImageFile" />
+            </div>
+            <label>
+              <span>{t("Atau tautan foto")}</span>
+              <input id="editImageUrl" name="imageUrl" type="url" placeholder={t("https://...")} />
+            </label>
+          </div>
+
+          <label>
+            <span>{t("Deskripsi barang")}</span>
+            <textarea id="editDescription" name="description" rows="4" required></textarea>
+          </label>
+
+          <div class="form-actions">
+            <button type="submit" class="btn btn-primary">{t("Simpan Perubahan")}</button>
+          </div>
+
+        </form>
+      </section>
+    </div>
+  </div>
+</AdminLayout>
+
+<style>
+  .page-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 24px;
+    padding-bottom: 24px;
+    border-bottom: 1px solid var(--green-border);
+    margin-bottom: 36px;
+  }
+
+  .head-actions {
+    display: flex;
+    gap: 10px;
+  }
+
+  .not-found {
+    padding: 48px 0;
+  }
+
+  .not-found p {
+    color: var(--green-soft);
+    margin: 8px 0 20px;
+  }
+
+  .detail-grid[hidden],
+  .not-found[hidden] {
+    display: none !important;
+  }
+
+  .detail-grid {
+    display: grid;
+    grid-template-columns: 0.9fr 1.25fr;
+    gap: 48px;
+    align-items: start;
+  }
+
+  .product-overview, .edit-panel {
+    border: 1px solid var(--green-border);
+    padding: clamp(16px, 3vw, 24px);
+    min-width: 0;
+  }
+
+  .overview-media {
+    aspect-ratio: 4 / 3;
+    background: var(--green);
+    overflow: hidden;
+    margin-bottom: 18px;
+  }
+
+  .overview-media img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+
+  .stock-heading {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 5px 12px;
+    justify-content: space-between;
+    margin-bottom: 10px;
+  }
+
+  .status-badge {
+    font-size: 13px;
+    text-transform: uppercase;
+    letter-spacing: 0.035em;
+    padding: 2px 8px;
+    border: 1px solid var(--green-border);
+    color: var(--green);
+  }
+
+  .status-badge.low {
+    color: var(--red);
+    border-color: var(--red);
+  }
+
+  .quick-stock-box {
+    border-top: 1px solid var(--green-border);
+    border-bottom: 1px solid var(--green-border);
+    padding: 16px 0;
+    margin-bottom: 18px;
+  }
+
+  .box-title {
+    display: block;
+    font-size: 13px;
+    text-transform: uppercase;
+    letter-spacing: 0.035em;
+    color: var(--green-soft);
+  }
+
+  .stock-stepper {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .stock-stepper button {
+    width: 44px;
+    height: 44px;
+    border-radius: 10px;
+    background: var(--white);
+    border: 1px solid var(--green-border);
+    color: var(--green);
+    font-size: 16px;
+  }
+
+  .stock-stepper button:not(:disabled):hover {
+    border-color: var(--green);
+  }
+
+  .stock-stepper button:disabled { opacity: .45; cursor: default; }
+
+  .stock-stepper strong {
+    font-size: 26px;
+    font-weight: 750;
+    min-width: 32px;
+    text-align: center;
+  }
+
+  .unit-text {
+    font-size: 14px;
+    color: var(--green-soft);
+  }
+
+  .delete-full-btn {
+    width: 100%;
+    padding: 10px;
+    background: var(--critical-background);
+    border: 1px solid var(--critical-border);
+    color: var(--critical-text);
+    font-size: 13px;
+    text-transform: uppercase;
+    letter-spacing: 0.035em;
+  }
+
+  .delete-full-btn:hover {
+    border-color: var(--critical-text);
+    text-decoration: underline;
+  }
+
+  /* Edit Panel */
+  .panel-head {
+    padding-bottom: 16px;
+    margin-bottom: 24px;
+    border-bottom: 1px solid var(--green-border);
+  }
+
+  .panel-head p {
+    font-size: 13px;
+    color: var(--green-soft);
+    margin-top: 4px;
+  }
+
+  label {
+    display: block;
+    margin-bottom: 16px;
+  }
+
+  label span {
+    display: block;
+    font-size: 14px;
+    font-weight: 500;
+    margin-bottom: 6px;
+  }
+
+  input,
+  textarea {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid var(--green-border);
+    background: var(--white);
+    color: var(--green);
+  }
+
+  input:focus,
+  textarea:focus {
+    border-color: var(--green);
+  }
+
+  .form-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+
+  @media (max-width: 820px) {
+    .page-head {
+      flex-direction: column;
+      align-items: flex-start;
+    }
+    .detail-grid,
+    .form-row {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>
+
+<script>
+  import { browserAdminTranslator } from "../../lib/browser-language";
+  import { loadProducts, saveProduct, type CatalogProduct } from "../../lib/catalog-client";
+  import { showSaveNotice } from "../../lib/save-navigation";
+  import { maxStock, stockLabels, stockStatus, stockUpdateNotice } from "../../lib/stock";
+  const t = browserAdminTranslator();
+
+  const currentId = new URLSearchParams(window.location.search).get("id") || "";
+  let currentProduct: CatalogProduct | undefined;
+  let saving = false;
+  let previewUrl = "";
+
+  const form = document.querySelector<HTMLFormElement>("#detailEditForm");
+  const image = document.querySelector<HTMLImageElement>("#overviewImage");
+  const file = document.querySelector<HTMLInputElement>("#editImageFile");
+  const stockMinus = document.querySelector<HTMLButtonElement>("#stockMinusBtn");
+  const stockPlus = document.querySelector<HTMLButtonElement>("#stockPlusBtn");
+  const stockInput = document.querySelector<HTMLInputElement>("#editStock");
+  const detail = document.getElementById("detailContent");
+  const notFound = document.getElementById("notFoundBox");
+  const submit = form?.querySelector<HTMLButtonElement>("button[type=submit]");
+  const remove = document.querySelector<HTMLButtonElement>("#deleteProductBtn");
+  const returnTo = form?.dataset.returnTo ?? "/admin/barang";
+  const error = document.getElementById("detailError");
+
+  function setText(id: string, value: string) {
+    const element = document.getElementById(id);
+    if (element) element.textContent = value;
+  }
+
+  function reportError(failure: unknown) {
+    if (!error) return;
+    error.textContent = t(failure instanceof Error ? failure.message : "Perubahan belum tersimpan.");
+    error.hidden = false;
+    error.focus({ preventScroll: true });
+    error.scrollIntoView({ block: "center" });
+  }
+
+  function showStock(product: CatalogProduct) {
+    const status = stockStatus(product);
+    const statusElement = document.getElementById("overviewStatus");
+    setText("overviewStatus", t(stockLabels[status]));
+    setText("overviewStockCount", String(product.stock));
+    if (stockMinus) stockMinus.disabled = product.stock === 0;
+    if (stockPlus) stockPlus.disabled = product.stock >= maxStock;
+    if (statusElement) statusElement.className = status === "safe" ? "status-badge" : "status-badge low";
+  }
+
+  function showImage(product: CatalogProduct) {
+    if (!image) return;
+    image.hidden = !product.image;
+    if (product.image) image.src = product.image;
+    image.alt = product.name;
+  }
+
+  function showProduct(product: CatalogProduct) {
+    currentProduct = product;
+    if (detail) detail.hidden = false;
+    setText("pageTitle", product.name);
+    showStock(product);
+    showImage(product);
+    const fields = { id: product.id, name: product.name, category: product.category, price: product.price, stock: String(product.stock),
+      minStock: String(product.minStock), description: product.description, imageUrl: /^https?:/.test(product.image) ? product.image : "" };
+    for (const [name, value] of Object.entries(fields)) {
+      const field = form?.elements.namedItem(name);
+      if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) field.value = value;
+    }
+  }
+
+  async function runChange(change: () => Promise<void>) {
+    if (saving || !currentProduct) return;
+    saving = true;
+    for (const control of [submit, remove, stockMinus, stockPlus]) if (control) control.disabled = true;
+    form?.setAttribute("aria-busy", "true");
+    if (error) error.hidden = true;
+    try {
+      await change();
+    } catch (failure) {
+      reportError(failure);
+    } finally {
+      saving = false;
+      form?.removeAttribute("aria-busy");
+      for (const control of [submit, remove]) if (control) control.disabled = false;
+      if (currentProduct) showStock(currentProduct);
+    }
+  }
+
+  function adjustStock(delta: number) {
+    const before = currentProduct;
+    if (!before) return;
+    void runChange(async () => {
+      const { product } = await saveProduct({ action: "stock", currentId, delta: String(delta), revision: String(before.revision) });
+      if (!product) return;
+      currentProduct = product;
+      if (stockInput && stockInput.value === String(before.stock)) stockInput.value = String(product.stock);
+      showStock(product);
+      const notice = stockUpdateNotice(before, product, t);
+      showSaveNotice(notice.message, notice.warning, "stock");
+    });
+  }
+
+  stockMinus?.addEventListener("click", () => adjustStock(-1));
+  stockPlus?.addEventListener("click", () => adjustStock(1));
+
+  function previewPhoto(selection: File | undefined) {
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    previewUrl = selection ? URL.createObjectURL(selection) : "";
+    if (image && previewUrl) {
+      image.hidden = false;
+      image.src = previewUrl;
+    } else if (currentProduct) {
+      showImage(currentProduct);
+    }
+  }
+  file?.addEventListener("change", () => previewPhoto(file.files?.[0]));
+  file?.addEventListener("photo-edited", (event) => {
+    if (event instanceof CustomEvent && event.detail instanceof File) previewPhoto(event.detail);
+  });
+
+  form?.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const revision = currentProduct?.revision;
+    const values = new FormData(form);
+    values.set("action", "edit");
+    values.set("currentId", currentId);
+    values.set("revision", String(revision));
+    void runChange(async () => {
+      await saveProduct(values, returnTo);
+    });
+  });
+
+  remove?.addEventListener("click", () => {
+    if (!currentProduct || !confirm(t("Hapus produk ini secara permanen dari katalog?"))) return;
+    const revision = currentProduct.revision;
+    void runChange(async () => {
+      await saveProduct({ action: "delete", currentId, revision: String(revision) }, returnTo);
+    });
+  });
+
+  loadProducts().then((items) => {
+    const product = items.find((item) => item.id.toLowerCase() === currentId.toLowerCase());
+    if (product) {
+      showProduct(product);
+    } else {
+      setText("pageTitle", t("Produk Tidak Ditemukan"));
+      if (notFound) notFound.hidden = false;
+    }
+  }).catch(reportError);
+</script>

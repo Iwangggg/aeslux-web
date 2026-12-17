@@ -1,0 +1,165 @@
+---
+import Icon from "./Icon.astro";
+import type { StoreContent } from "../lib/landing";
+import { adminTranslator } from "../lib/admin-language";
+const t = adminTranslator(Astro.locals.adminLanguage);
+const { copy } = Astro.props as { copy: StoreContent<"kontak"> };
+---
+<section class="container customer-feedback glass" aria-labelledby="feedback-title">
+  <h2 id="feedback-title">{t(copy.reviewTitle)}</h2>
+  <form id="customerFeedbackForm" method="post" data-thanks={t(copy.reviewThanks)} data-confirm={t(copy.reviewConfirm)}>
+    <label>
+      {t(copy.reviewName)}
+      <input name="name" autocomplete="name" maxlength="100" required />
+    </label>
+    <label>
+      {t(copy.reviewCompany)}
+      <input name="company" autocomplete="organization" maxlength="120" />
+    </label>
+    <fieldset class="review-rating" disabled>
+      <legend>{t(copy.reviewRating)}</legend>
+      <div class="rating-stars">
+        {[1, 2, 3, 4, 5].map((rating) => (
+          <label>
+            <input type="radio" name="rating" value={rating} aria-label={t(`${rating} bintang`)} required />
+            <Icon name="star" size={27} />
+          </label>
+        ))}
+      </div>
+    </fieldset>
+    <label class="review-message">
+      {t(copy.reviewMessage)}
+      <textarea name="message" rows="4" maxlength="2000" required></textarea>
+    </label>
+    <p class="review-privacy">{t("Ulasan dikirim ke admin untuk ditindaklanjuti.")} <a class="text-link" href="/bantuan#privasi">{t("Informasi privasi")}</a></p>
+    <button type="submit" class="btn btn-primary" disabled>{t(copy.reviewSubmit)}</button>
+    <p id="customerFeedbackStatus" role="status"></p>
+  </form>
+  <dialog class="rating-confirm" aria-labelledby="rating-confirm-title" aria-describedby="rating-confirm-message">
+    <h3 id="rating-confirm-title">{t(copy.reviewConfirmTitle)}</h3>
+    <p id="rating-confirm-message"></p>
+    <form method="dialog" class="rating-confirm-actions">
+      <button class="btn btn-outline" value="cancel" autofocus>{t("Batal")}</button>
+      <button class="btn btn-primary" value="confirm">{t("Gunakan penilaian ini")}</button>
+    </form>
+  </dialog>
+</section>
+
+<style>
+  .customer-feedback {
+    margin-block: clamp(22px, 3vw, 34px) clamp(36px, 5vw, 64px);
+    padding: clamp(22px, 4vw, 42px);
+    border-radius: 28px;
+  }
+
+  h2 { text-align: center; }
+  #customerFeedbackForm {
+    max-width: 900px;
+    margin-inline: auto;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 17px 16px;
+    margin-top: clamp(18px, 3vw, 29px);
+  }
+
+  label { display: grid; align-content: start; gap: 6px; color: var(--green); font-size: 14px; font-weight: 700; }
+  input:not([type="radio"]), textarea { width: 100%; font-size: 16px; font-weight: 500; }
+  textarea { resize: vertical; }
+  .review-rating { grid-column: 1 / -1; border: 0; padding: 0 0 4px; margin: 10px 0 0; min-width: 0; }
+  legend { padding: 0; margin: 0 auto 7px; text-align: center; color: var(--green); font-size: 14px; font-weight: 700; }
+  .rating-stars { display: flex; justify-content: center; gap: clamp(0px, 1vw, 6px); }
+  .rating-stars label {
+    position: relative; display: grid; place-content: center; width: clamp(41px, 10vw, 49px); min-height: 44px;
+    border: 0; color: var(--green-soft); cursor: pointer; -webkit-tap-highlight-color: transparent;
+  }
+  .rating-stars input { position: absolute; width: 1px; min-height: 0; height: 1px; clip-path: inset(50%); overflow: hidden; }
+  .rating-stars label:has(input:focus-visible)::after {
+    content: ""; position: absolute; inset-inline: 23%; inset-block-end: 1px;
+    height: 2px; border-radius: 2px; background: var(--green);
+  }
+  .rating-stars label:has(input:checked, ~ label input:checked) { color: #a36300; }
+  :global([data-theme="dark"]) .rating-stars label:has(input:checked, ~ label input:checked) { color: #ffcf61; }
+  .rating-stars label:has(input:checked, ~ label input:checked) :global(svg) { fill: currentColor; }
+  @media (hover: hover) { .rating-stars label:hover svg { scale: 1.1; } }
+  .review-privacy { grid-column: 1 / -1; text-align: center; color: var(--green-soft); font-size: .85rem; }
+  .review-privacy a { display: inline-flex; min-height: 36px; align-items: center; }
+  .review-message, #customerFeedbackForm > button, #customerFeedbackStatus { grid-column: 1 / -1; }
+  #customerFeedbackForm > button { justify-self: center; }
+  #customerFeedbackStatus { text-align: center; }
+  #customerFeedbackStatus:empty { display: none; }
+  .rating-confirm {
+    width: min(410px, calc(100% - 32px)); border: 1px solid var(--green-border); border-radius: 22px;
+    padding: 24px; background: var(--surface); color: var(--ink); box-shadow: var(--shadow);
+  }
+  .rating-confirm::backdrop { background: #10171699; backdrop-filter: blur(4px); }
+  .rating-confirm p { margin-block: 10px 16px; }
+  .rating-confirm-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
+
+  @media (max-width: 600px) {
+    .customer-feedback { border-radius: 22px; }
+    #customerFeedbackForm { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+    #customerFeedbackForm > button { width: 100%; }
+  }
+</style>
+
+<script>
+  import { browserAdminTranslator } from "../lib/browser-language";
+  import { showSaveNotice } from "../lib/save-navigation";
+
+  const t = browserAdminTranslator();
+  const form = document.querySelector<HTMLFormElement>("#customerFeedbackForm");
+  const status = document.querySelector("#customerFeedbackStatus");
+  const submit = form?.querySelector("button");
+  const ratingDialog = document.querySelector<HTMLDialogElement>(".rating-confirm");
+  const ratingPrompt = document.getElementById("rating-confirm-message");
+  let acceptedRating: HTMLInputElement | undefined;
+  let pendingRating: HTMLInputElement | undefined;
+
+  form?.querySelectorAll<HTMLInputElement>("input[name=rating]").forEach((star) => {
+    star.addEventListener("change", () => {
+      if (Number(star.value) > 3 || !ratingDialog || !ratingPrompt) {
+        acceptedRating = star;
+        return;
+      }
+
+      pendingRating = star;
+      ratingPrompt.textContent = (form.dataset.confirm ?? "").replaceAll("{rating}", t(`${star.value} bintang`));
+      ratingDialog.returnValue = "";
+      ratingDialog.showModal();
+    });
+  });
+
+  ratingDialog?.addEventListener("close", () => {
+    if (!pendingRating) return;
+    if (ratingDialog.returnValue === "confirm") acceptedRating = pendingRating;
+    else {
+      pendingRating.checked = false;
+      if (acceptedRating) acceptedRating.checked = true;
+    }
+    (acceptedRating ?? pendingRating).focus();
+    pendingRating = undefined;
+  });
+
+  form?.addEventListener("reset", () => { acceptedRating = undefined; });
+
+  form?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!status || !submit) return;
+    submit.disabled = true;
+    status.textContent = t("Menyimpan ulasan…");
+    try {
+      const response = await fetch("/api/feedback", { method: "POST", body: new FormData(form) });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error);
+      form.reset();
+      status.textContent = "";
+      if (form.dataset.thanks) showSaveNotice(form.dataset.thanks);
+    } catch (error) {
+      status.textContent = t(error instanceof Error ? error.message : "Ulasan belum dapat disimpan.");
+    } finally {
+      submit.disabled = false;
+    }
+  });
+  form?.querySelector("fieldset")?.removeAttribute("disabled");
+  if (submit) submit.disabled = false;
+</script>

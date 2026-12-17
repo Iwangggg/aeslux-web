@@ -1,0 +1,256 @@
+---
+import Layout from "../layouts/Layout.astro";
+import ProductDetail from "../components/ProductDetail.astro";
+import Icon from "../components/Icon.astro";
+import LocationMap from "../components/LocationMap.astro";
+import { getContact, whatsappHref } from "../lib/site-contact";
+import { storeContent } from "../lib/landing";
+import { heroPhotoUrl } from "../lib/hero-photo";
+
+const contact = await getContact();
+const landing = storeContent("beranda");
+const heroImage = heroPhotoUrl() || landing.imageUrl;
+import { adminTranslator } from "../lib/admin-language";
+const t = adminTranslator(Astro.locals.adminLanguage);
+---
+
+<Layout activePage="beranda" title={t(landing.browserTitle)} description={t(landing.description)}>
+  <section class="landing-hero container" aria-labelledby="landing-title">
+    <div class="hero-copy">
+      <h1 id="landing-title">{t(landing.heading)}{landing.accent && <><br /><em>{t(landing.accent)}</em></>}</h1>
+      <p class="hero-lead">{t(landing.description)}</p>
+      <div class="hero-actions">
+        <a class="btn btn-primary" href="/katalog">{t(landing.catalogButton)} <Icon name="arrow" size={19} /></a>
+        <a class="btn btn-outline" data-whatsapp-launch aria-haspopup="dialog" href={whatsappHref(contact.whatsapp)}><Icon name="chat" size={20} /> {t(landing.whatsappButton)}</a>
+      </div>
+    </div>
+
+    <figure class="hero-showcase">
+      <img src={heroImage || "/images/aeslux-workshop.webp"} alt={t(landing.imageAlt)} width="1440" height="1080" fetchpriority="high" />
+      {!heroImage && <figcaption><a href="https://unsplash.com/photos/hands-working-on-car-engine-Fd6osyVbtG4">{t("Foto oleh Christian Buehner")}</a></figcaption>}
+    </figure>
+  </section>
+
+  <section class="container shortcuts glass" aria-label={t("Cara menemukan suku cadang dan lokasi")} data-reveal>
+    <a href="/katalog">
+      <span class="shortcut-icon"><Icon name="box" size={23} /></span>
+      <span><strong>{t(landing.shortcutCatalog)}</strong><small>{t(landing.shortcutCatalogText)}</small></span>
+      <Icon name="arrow" size={17} />
+    </a>
+    <a data-whatsapp-launch aria-haspopup="dialog" href={whatsappHref(contact.whatsapp)}>
+      <span class="shortcut-icon"><Icon name="chat" size={23} /></span>
+      <span><strong>{t(landing.shortcutWhatsApp)}</strong><small>{t(landing.shortcutWhatsAppText)}</small></span>
+      <Icon name="external" size={17} />
+    </a>
+    <a href="#lokasi">
+      <span class="shortcut-icon location-icon"><Icon name="pin" size={23} /></span>
+      <span><strong>{t(landing.shortcutLocation)}</strong><small>{t("Buka peta toko")}</small></span>
+      <Icon name="arrow" size={17} />
+    </a>
+  </section>
+
+  <section class="featured-section" id="produk-pilihan" aria-labelledby="produk-pilihan-title">
+    <div class="container featured-panel">
+      <div class="section-head" data-reveal>
+        <div>
+          <h2 id="produk-pilihan-title">{t(landing.featuredTitle)}</h2>
+          {landing.featuredDescription && <p>{t(landing.featuredDescription)}</p>}
+        </div>
+        <a class="btn btn-outline" href="/katalog">{t(landing.featuredButton)} <Icon name="arrow" size={17} /></a>
+      </div>
+      <div id="featuredGrid" data-empty={t(landing.featuredEmpty)} data-details={t(landing.featuredCardAction)} class="product-grid featured-grid"></div>
+    </div>
+  </section>
+
+  <section class="container about-preview glass" aria-labelledby="about-title" data-reveal>
+    <div>
+      <p class="kicker">{t(landing.aboutLabel)}</p>
+      <h2 id="about-title">{t(landing.aboutTitle)}</h2>
+    </div>
+    <div>
+      <p>{t(landing.aboutDescription)}</p>
+      <a class="text-link" href="/tentang">{t(landing.aboutLink)} <Icon name="arrow" size={17} /></a>
+    </div>
+  </section>
+
+  <section class="container location-section" id="lokasi">
+    <LocationMap contact={contact} title={t(landing.mapTitle)} directions={t(landing.mapButton)} />
+  </section>
+
+  <ProductDetail />
+</Layout>
+
+<style>
+  .landing-hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1.04fr) minmax(0, 1fr);
+    gap: clamp(1.5625rem, 4vw, 3.875rem);
+    align-items: center;
+    padding-block: clamp(2.125rem, 5vw, 4rem) 2rem;
+  }
+  .hero-copy { min-width: 0; padding-block: 1rem; overflow-wrap: anywhere; }
+  .hero-copy h1 { font-size: clamp(2rem, 1.45rem + 2.2vw, 3.1875rem); line-height: 1.17; letter-spacing: -.032em; text-wrap: balance; }
+  .hero-copy em { font-style: normal; color: var(--red); }
+  .hero-lead { max-width: 55ch; margin-top: 1.125rem; font-size: 1rem; line-height: 1.65; color: var(--green-soft); white-space: pre-line; }
+  .hero-actions { display: flex; flex-wrap: wrap; gap: 0.6875rem; margin-top: 1.6875rem; }
+  .hero-actions .btn { min-height: 3.1875rem; }
+  .hero-showcase { position: relative; isolation: isolate; overflow: hidden; border-radius: 2.375rem; border: 1px solid #fff; padding: 0.4375rem; background: linear-gradient(140deg, #fff, #eff6ef 40%, #ffffffb0 75%, #f5e8e4); box-shadow: 0 1.25rem 3rem #153f2c22, inset 0 1px 1px #fff; }
+  :global([data-theme="dark"]) .hero-showcase { background: var(--surface); border-color: var(--green-border); box-shadow: var(--shadow); }
+  .hero-showcase img { width: 100%; height: auto; display: block; aspect-ratio: 1.23; object-fit: cover; object-position: center; border-radius: 1.9375rem; background: #dce9de; }
+  .hero-showcase::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(112deg, transparent 24%, #ffffff4f 49%, transparent 70%); opacity: 0; }
+  @media (prefers-reduced-motion: no-preference) {
+    .hero-showcase::after { animation: glass-reflection 1.15s ease-out 180ms both; }
+    @keyframes glass-reflection {
+      0% { transform: translateX(-75%); opacity: 0; }
+      28% { opacity: .72; }
+      100% { transform: translateX(85%); opacity: 0; }
+    }
+  }
+  .hero-showcase figcaption { position: absolute; right: 1.0625rem; bottom: 1.0625rem; padding: 0.3125rem 0.625rem; border: 1px solid #ffffff69; border-radius: 999px; background: #182620e8; color: #fff; font-size: 0.75rem; }
+  .hero-showcase figcaption a { text-decoration: none; }
+  .hero-showcase figcaption a:hover { text-decoration: underline; }
+  .shortcuts { display: grid; grid-template-columns: repeat(3, 1fr); border-radius: 1.5625rem; padding: 0.5625rem; }
+  .shortcuts a { min-width: 0; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 0.8125rem; padding: 0.75rem 0.9375rem; font-size: 0.9375rem; text-decoration: none; border-radius: 1rem; color: var(--green); }
+  .shortcuts a { transition: background-color 200ms ease, box-shadow 220ms ease; }
+  .shortcuts a:hover { background: var(--surface-hover); }
+  .shortcuts a + a { border-inline-start: 1px solid var(--green-border); }
+  .shortcuts :is(strong, small) { display: block; }
+  .shortcuts small { color: var(--green-soft); font-size: 0.8125rem; line-height: 1.4; margin-top: 2px; overflow-wrap: anywhere; }
+  .shortcut-icon { display: grid; place-items: center; width: 2.6875rem; height: 2.6875rem; border-radius: 0.875rem; color: var(--green); background: var(--mint); }
+  .location-icon { color: var(--red); background: var(--critical-background); }
+  .featured-section { padding-block: clamp(2.375rem, 6vw, 4.5rem); }
+  .featured-panel {
+    padding: clamp(1.125rem, 3.2vw, 2.375rem);
+    border: 1px solid var(--green-border);
+    border-radius: 1.875rem;
+    background: var(--surface-soft);
+  }
+  .section-head { display: flex; align-items: center; justify-content: space-between; gap: 0.875rem 1.25rem; margin-bottom: 1.4375rem; }
+  .section-head p { margin-top: 0.4375rem; color: var(--green-soft); font-size: 0.9375rem; white-space: pre-line; }
+  .section-head, .about-preview { overflow-wrap: anywhere; }
+  .section-head .btn { flex: none; }
+  .featured-grid { gap: clamp(0.8125rem, 2.3vw, 1.5rem); }
+  :global([data-theme="dark"]) .featured-grid :global(.product-card) { background: var(--surface); border-color: var(--green-border); box-shadow: var(--shadow); }
+  .featured-grid :global(.product-card) { border-color: #dde9df; background: #fff; box-shadow: 0 0.5625rem 1.375rem #1746340d; }
+  .featured-grid :global(.product-media) { aspect-ratio: 16 / 10; border-bottom: 1px solid var(--green-border); }
+  .featured-grid :global(.product-body) { gap: 0.4375rem; }
+  .featured-grid :global(.product-meta) { font-size: 0.75rem; }
+  .featured-grid :global(.product-foot) { padding-top: 0.625rem; }
+  .featured-grid :global(.product-action) {
+    min-height: 2.625rem;
+    padding: 0.375rem 0.6875rem;
+    border: 1px solid var(--green-border);
+    border-radius: 0.625rem;
+    background: var(--surface-soft);
+  }
+  @media (min-width: 761px) {
+    .featured-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+  @media (max-width: 600px) {
+    .featured-panel { width: calc(100% - 1.5rem); padding: 0.9375rem; border-radius: 1.4375rem; }
+    .section-head { flex-wrap: wrap; margin-bottom: 1.0625rem; }
+    :global([data-theme="dark"]) .featured-grid :global(.product-card) { background: var(--surface); border-color: var(--green-border); box-shadow: var(--shadow); }
+  .featured-grid :global(.product-card) { border-radius: 1.125rem; }
+    .featured-grid :global(.product-media) { aspect-ratio: 16 / 9; }
+  }
+  .about-preview { display: grid; grid-template-columns: 1fr 1.1fr; align-items: center; gap: 2rem; background: linear-gradient(135deg, #fcfefc, #e1efe4b8); border-color: #f7fbf7; border-radius: 1.875rem; padding: clamp(1.5625rem, 4vw, 3.125rem); }
+  .about-preview div:last-child p { max-width: 64ch; color: var(--green-soft); margin-bottom: 1rem; white-space: pre-line; }
+  .about-preview a { display: inline-flex; align-items: center; gap: 0.5rem; }
+  .location-section { padding-block: 2.375rem 3.75rem; }
+
+  @media (min-width: 1500px) {
+    .landing-hero { padding-block: min(4rem, 4svh) min(2rem, 4svh); }
+    .hero-lead { margin-top: min(1.125rem, 3svh); }
+    .hero-actions { margin-top: min(1.6875rem, 4svh); }
+    .hero-showcase img { max-height: min(66svh, calc(100svh - 12rem)); }
+  }
+  @media (max-width: 1000px) {
+    .shortcuts a { gap: 0.5rem; padding: 0.625rem; }
+    .shortcuts a > svg { display: none; }
+  }
+  @media (max-width: 760px) {
+    .landing-hero { grid-template-columns: 1fr; gap: 1.375rem; padding-block: 1.75rem 1.375rem; }
+    .hero-copy { padding-block: 0; }
+    .hero-copy h1 { max-width: 37.5rem; font-size: clamp(1.75rem, 1.35rem + 1.8vw, 2.25rem); }
+    .hero-lead { font-size: 1rem; margin-top: 1.125rem; }
+    .hero-actions { margin-top: 1.3125rem; }
+    .hero-showcase { border-radius: 1.6875rem; padding: 0.375rem; }
+    :global([data-theme="dark"]) .hero-showcase { background: var(--surface); border-color: var(--green-border); box-shadow: var(--shadow); }
+  .hero-showcase img { border-radius: 1.375rem; aspect-ratio: 1.3; }
+    .shortcuts { grid-template-columns: 1fr; }
+    .shortcuts a + a { border-inline-start: 0; border-top: 1px solid var(--green-border); }
+    .shortcuts a > svg { display: block; }
+    .about-preview { grid-template-columns: 1fr; gap: 1rem; }
+  }
+  @media (max-width: 430px) {
+    .hero-actions .btn { padding-inline: 0.75rem; font-size: 0.875rem; }
+    .section-head { flex-direction: column; align-items: flex-start; }
+  }
+</style>
+
+<script>
+  import { browserAdminTranslator } from "../lib/browser-language";
+  import { bindProductOrder, renderProductCard, setDetailPhoto } from "../lib/product-card";
+  import { catalogStockText } from "../lib/stock";
+
+  import { watchProducts, type CatalogProduct } from "../lib/catalog-client";
+  const t = browserAdminTranslator();
+  const updateOrder = bindProductOrder();
+  const featuredGrid = document.getElementById("featuredGrid");
+  const backdrop = document.querySelector<HTMLDialogElement>("#productDetailBackdrop");
+  const closeBtn = document.getElementById("closeDetailCard");
+
+  let activeProduct = null;
+
+  function showDetail(product: CatalogProduct, resetQuantity = false) {
+    activeProduct = product;
+    setDetailPhoto(product);
+    document.getElementById("detailCategory").textContent = product.category;
+    document.getElementById("detailCode").textContent = product.id;
+    document.getElementById("detailName").textContent = product.name;
+    document.getElementById("detailPrice").textContent = product.price;
+    document.getElementById("detailDescription").textContent = product.description;
+    document.getElementById("detailStockInfo").textContent = catalogStockText(product, t);
+    updateOrder?.(product, resetQuantity);
+  }
+
+  function openDetail(product: CatalogProduct) {
+    showDetail(product, true);
+    backdrop?.showModal();
+    closeBtn?.focus();
+  }
+
+  closeBtn?.addEventListener("click", () => backdrop?.close());
+  backdrop?.addEventListener("close", () => { activeProduct = null; });
+
+  function renderFeatured(items: CatalogProduct[]) {
+    if (!featuredGrid) return;
+    if (activeProduct && backdrop?.open) {
+      const updated = items.find((product) => product.id === activeProduct.id);
+      if (updated) showDetail(updated);
+      else backdrop.close();
+    }
+
+    const details = featuredGrid.dataset.details ?? "";
+    featuredGrid.innerHTML = items.length ? items.map((product) => renderProductCard(product, { details, featured: true })).join("")
+      : "";
+    if (!items.length) featuredGrid.textContent = featuredGrid.dataset.empty ?? "";
+
+    featuredGrid.querySelectorAll("[data-product-id]").forEach((card) => {
+      const id = card.getAttribute("data-product-id");
+      const target = items.find((p) => p.id === id);
+      if (!target) return;
+      card.addEventListener("click", () => openDetail(target));
+      card.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          openDetail(target);
+        }
+      });
+    });
+  }
+
+  watchProducts(renderFeatured, () => {
+    if (featuredGrid) featuredGrid.textContent = t("Produk belum dapat dimuat. Silakan muat ulang halaman.");
+  }, "featured");
+</script>

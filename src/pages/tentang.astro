@@ -1,0 +1,76 @@
+---
+import Layout from "../layouts/Layout.astro";
+
+import { adminTranslator } from "../lib/admin-language";
+import { storeContent } from "../lib/landing";
+const t = adminTranslator(Astro.locals.adminLanguage);
+const about = storeContent("tentang");
+const steps = [
+  [about.serviceOneTitle, about.serviceOneText],
+  [about.serviceTwoTitle, about.serviceTwoText],
+  [about.serviceThreeTitle, about.serviceThreeText],
+];
+---
+
+<Layout title={t(about.browserTitle)} description={t(about.lead)} activePage="tentang">
+  <section class="container story" aria-labelledby="about-title">
+    <h1 id="about-title">{t(about.heading)}</h1>
+    <div class="story-copy">
+      <p>{t(about.lead)}</p>
+      <p>{t(about.description)}</p>
+    </div>
+  </section>
+
+  <section class="process" id="cara-kerja" aria-labelledby="process-title">
+    <div class="container">
+      <h2 id="process-title">{t(about.servicesTitle)}</h2>
+      <ul class="steps-grid">
+        {steps.map(([title, text]) => (
+          <li>
+            <h3>{t(title)}</h3>
+            <p>{t(text)}</p>
+          </li>
+        ))}
+      </ul>
+    </div>
+  </section>
+
+  <section class="container bottom-cta" aria-labelledby="next-title">
+    <div>
+      <h2 id="next-title">{t(about.ctaTitle)}</h2>
+      {about.ctaText && <p>{t(about.ctaText)}</p>}
+    </div>
+    <div class="cta-buttons">
+      <a class="btn btn-primary" href="/katalog">{t(about.ctaCatalog)}</a>
+      <a class="btn btn-outline" href="/kontak">{t(about.ctaContact)}</a>
+    </div>
+  </section>
+</Layout>
+
+<style>
+  .story, .process, .bottom-cta { overflow-wrap: anywhere; }
+  .story { padding-block: clamp(34px, 5vw, 64px); }
+  .story-copy { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px clamp(26px, 5vw, 62px); margin-top: 20px; }
+  .story-copy p { max-width: 56ch; font-size: 16px; line-height: 1.65; color: var(--green-soft); white-space: pre-line; }
+  .story-copy p:first-child { color: var(--green); font-weight: 750; }
+  .process { padding-block: clamp(32px, 5vw, 58px); background: var(--surface-soft); color: var(--ink); border-block: 1px solid var(--green-border); }
+  .steps-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; list-style: none; padding: 0; margin: 23px 0 0; }
+  .steps-grid li { padding: 20px clamp(15px, 2vw, 24px) 23px; border-radius: 19px; border: 1px solid var(--green-border); background: var(--surface); }
+  .steps-grid h3 { font-size: 20px; margin-bottom: 7px; text-wrap: initial; }
+  .steps-grid p { color: var(--green-soft); line-height: 1.65; }
+  .bottom-cta { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 18px 32px; padding-block: clamp(36px, 5vw, 64px); }
+  .bottom-cta p { margin-top: 7px; color: var(--green-soft); }
+  .cta-buttons { display: flex; flex-wrap: wrap; gap: 10px; }
+  @media (max-width: 740px) {
+    .story, .process, .bottom-cta { padding-block: 26px; }
+    .story h1 { font-size: clamp(24px, 6.6vw, 34px); }
+    .process h2, .bottom-cta h2 { font-size: clamp(21px, 5.6vw, 26px); }
+    .story-copy, .steps-grid { grid-template-columns: minmax(0, 1fr); }
+    .story-copy { gap: 10px; margin-top: 12px; }
+    .story-copy p, .steps-grid p { font-size: 15px; line-height: 1.6; }
+    .steps-grid { gap: 0; margin-top: 12px; }
+    .steps-grid li { padding: 14px 0; border: 0; border-bottom: 1px solid var(--green-border); border-radius: 0; background: none; }
+    .steps-grid li:last-child { border-bottom: 0; padding-bottom: 0; }
+    .steps-grid h3 { font-size: 17px; margin-bottom: 4px; }
+  }
+</style>

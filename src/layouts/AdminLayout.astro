@@ -1,0 +1,175 @@
+---
+import "../styles/design.css";
+import "../styles/theme.css";
+import "../styles/admin.css";
+import Brand from "../components/Brand.astro";
+import Icon from "../components/Icon.astro";
+import SaveNotice from "../components/SaveNotice.astro";
+import AdminTour from "../components/AdminTour.astro";
+import ThemeHead from "../components/ThemeHead.astro";
+import ThemeToggle from "../components/ThemeToggle.astro";
+import { avatarUrl, hasAdminAvatar } from "../lib/admin-avatar";
+import { pageTheme, preferredAdminTheme, themeCookie } from "../lib/admin-preferences";
+import AdminAvatarPreview from "../components/AdminAvatarPreview.astro";
+import AdminNotifications from "../components/AdminNotifications.astro";
+import { getAdminProfile } from "../lib/admin-auth";
+import { languageDirection } from "../lib/languages";
+import { adminTranslator, serializedMessages } from "../lib/admin-language";
+import { inDemoDatabase } from "#aeslux-database";
+import { stockExportEnabled } from "../lib/site-features";
+import { adminHome } from "../lib/save-navigation";
+
+interface Props {
+  title?: string;
+  activeMenu?: "barang" | "pesanan" | "stok" | "tambah" | "ulasan" | "pengaturan" | "none";
+}
+const { title = "Admin — Aesluxindo", activeMenu = "none" } = Astro.props;
+const demo = inDemoDatabase();
+const admin = await Astro.session?.get("admin");
+const profile = getAdminProfile(admin);
+const photo = profile && hasAdminAvatar(profile.accountId) ? avatarUrl : undefined;
+const accountTheme = preferredAdminTheme(admin) ?? (demo ? await Astro.session?.get("adminTheme") : undefined);
+const preference = pageTheme(Astro.cookies.get(themeCookie)?.value, accountTheme);
+const theme = preference === "system" ? undefined : preference;
+const language = Astro.locals.adminLanguage ?? "id";
+const t = adminTranslator(language);
+const username = profile?.username ?? (admin && typeof admin === "object" && "username" in admin
+  && typeof admin.username === "string" ? admin.username : "Admin");
+const welcome = Astro.request.method === "GET" && await Astro.session?.get("adminWelcome");
+if (welcome) Astro.session?.delete("adminWelcome");
+const nav = [
+  { menu: "barang", href: adminHome, label: "Daftar Barang" },
+  { menu: "pesanan", href: "/admin/pesanan", label: "Pesanan" },
+  { menu: "stok", href: "/admin/stok", label: "Pemantauan Stok" },
+  { menu: "tambah", href: "/admin/tambah", label: "Tambah Barang" },
+  { menu: "ulasan", href: "/admin/ulasan", label: "Ulasan Pelanggan" },
+];
+---
+<!doctype html>
+<html translate="no" lang={language} dir={languageDirection(language)} data-theme={theme}>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="google" content="notranslate" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <ThemeHead preference={preference} />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>{title}</title>
+    {language !== "id" && <script is:inline id="aeslux-interface-messages" type="application/json" set:html={serializedMessages(language)} />}
+  </head>
+  <body>
+    <a class="skip-link" href="#admin-content">{t("Lewati ke isi halaman")}</a>
+    <div class="admin-layout" data-admin-shell>
+      <header class="admin-topbar">
+        <div class="mobile-admin-brand"><Brand href={adminHome} /></div>
+        <div class="admin-tools">
+          <button class="toolbar-button tool-icon mobile-menu-button" type="button" aria-label={t("Menu")} aria-expanded="false" aria-controls="admin-menu-panel" data-nav-toggle hidden>
+            <Icon name="menu" />
+          </button>
+          <ThemeToggle theme={theme} />
+          <AdminNotifications />
+          <details class="toolbar-disclosure" data-admin-disclosure>
+            <summary class="toolbar-button profile-button" data-tour-target="profile" aria-label={t("Profil admin {name}", {name: username})}>
+              <span class="profile-avatar" aria-hidden="true">{photo ? <img src={photo} width="28" height="28" alt="" /> : username.charAt(0).toUpperCase()}</span>
+              <span class="profile-name">{username}</span>
+              <Icon name="chevron" size={15} />
+            </summary>
+            <div class="toolbar-popover profile-panel">
+              <div class="profile-identity">
+                {photo ? (
+                  <button type="button" class="profile-avatar profile-avatar-large avatar-preview-trigger" data-avatar-preview
+                    aria-haspopup="dialog" aria-controls="admin-avatar-preview" aria-label={t("Lihat foto profil")} title={t("Lihat foto profil")}>
+                    <img src={photo} width="58" height="58" alt="" />
+                  </button>
+                ) : <span class="profile-avatar profile-avatar-large" aria-hidden="true">{username.charAt(0).toUpperCase()}</span>}
+                <strong>{username}</strong>
+                {profile?.email && <small>{profile.email}</small>}
+              </div>
+              <div class="profile-actions">
+                {(profile || admin === true) && <a href="/admin/pengaturan/akun" aria-current={Astro.url.pathname === "/admin/pengaturan/akun" ? "page" : undefined}><Icon name="user" size={17} /> {t("Akun Saya")}</a>}
+                <a href="/admin/pengaturan" aria-current={Astro.url.pathname === "/admin/pengaturan" ? "page" : undefined}><Icon name="settings" size={17} /> {t("Pengaturan")}</a>
+                <a href="/admin/panduan" aria-current={Astro.url.pathname === "/admin/panduan" ? "page" : undefined}><Icon name="info" size={17} /> {t("Panduan Admin")}</a>
+                {demo && <a href="/login"><Icon name="login" size={17} /> {t("Masuk sebagai Pengelola")}</a>}
+                <form method="post" action="/logout"><button type="submit"><Icon name="logout" size={17} /> {t("Keluar")}</button></form>
+              </div>
+            </div>
+          </details>
+        </div>
+      </header>
+
+      <aside class="admin-sidebar" id="admin-menu-panel" aria-label={t("Navigasi Admin")}>
+        <div class="sidebar-top"><Brand href={adminHome} /></div>
+        <div class="sidebar-panel">
+          <nav class="sidebar-nav" aria-label={t("Menu admin")}>
+            {nav.map(({ menu, href, label }) => <a href={href} aria-current={activeMenu === menu ? "page" : undefined}>{t(label)}</a>)}
+          </nav>
+          <div class="sidebar-bottom">
+            <a class="store-link" href="/">{t("Lihat Halaman Toko")} <span aria-hidden="true">↗</span></a>
+          </div>
+        </div>
+      </aside>
+
+      <main class="admin-main" id="admin-content">
+        <slot />
+      </main>
+      <script is:inline>
+        document.querySelectorAll("form[data-confirm]").forEach((form) => {
+          form.addEventListener("submit", (event) => {
+            if (!window.confirm(form.dataset.confirm)) event.preventDefault();
+          });
+          form.querySelectorAll("button[data-confirm-enable]").forEach((button) => { button.disabled = false; });
+        });
+      </script>
+    </div>
+    {photo && <AdminAvatarPreview photo={photo} />}
+    <SaveNotice readFlash />
+    <AdminTour offer={Boolean(welcome)} canExport={Boolean(admin) && stockExportEnabled()} />
+  </body>
+</html>
+
+<script>
+  const shell = document.querySelector<HTMLElement>("[data-admin-shell]");
+  const toggle = shell?.querySelector<HTMLButtonElement>("[data-nav-toggle]");
+  const sidebar = shell?.querySelector<HTMLElement>("#admin-menu-panel");
+  const disclosures = Array.from(shell?.querySelectorAll<HTMLDetailsElement>("[data-admin-disclosure]") ?? []);
+  if (shell && toggle && sidebar) {
+    function setNav(open: boolean) {
+      shell?.toggleAttribute("data-menu-open", open);
+      toggle?.setAttribute("aria-expanded", String(open));
+    }
+
+    shell.setAttribute("data-menu-ready", "");
+    toggle.hidden = false;
+    toggle.addEventListener("click", () => {
+      disclosures.forEach((panel) => { panel.open = false; });
+      setNav(!shell.hasAttribute("data-menu-open"));
+    });
+    disclosures.forEach((panel) => panel.addEventListener("toggle", () => {
+      if (!panel.open) return;
+      disclosures.forEach((other) => { if (other !== panel) other.open = false; });
+      setNav(false);
+    }));
+    document.addEventListener("pointerdown", ({ target }) => {
+      if (!(target instanceof Node)) return;
+      if (!sidebar.contains(target) && !toggle.contains(target)) setNav(false);
+      disclosures.forEach((panel) => { if (!panel.contains(target)) panel.open = false; });
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape" || event.defaultPrevented || document.querySelector("dialog[open]")) return;
+      const openPanel = disclosures.find((panel) => panel.open);
+      if (openPanel) {
+        openPanel.open = false;
+        openPanel.querySelector("summary")?.focus();
+      } else if (shell.hasAttribute("data-menu-open")) {
+        setNav(false);
+        toggle.focus();
+      }
+    });
+    matchMedia("(max-width: 920px)").addEventListener("change", () => setNav(false));
+    window.addEventListener("pageshow", (event) => {
+      if (!event.persisted) return;
+      setNav(false);
+      disclosures.forEach((panel) => { panel.open = false; });
+    });
+  }
+</script>

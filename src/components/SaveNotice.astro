@@ -1,0 +1,216 @@
+---
+import { adminTranslator } from "../lib/admin-language";
+
+const { readFlash = false } = Astro.props;
+const flash = readFlash && Astro.request.method === "GET" ? await Astro.session?.get("saveNotice") : undefined;
+const current = Astro.url.pathname + Astro.url.search;
+const t = adminTranslator(Astro.locals.adminLanguage);
+const loggedOut = Astro.request.method === "GET" && Astro.url.pathname === "/login" && Astro.cookies.has("aeslux-logout");
+if (loggedOut) Astro.cookies.delete("aeslux-logout", { path: "/login" });
+const flashMessage = flash?.path === current ? flash.message : undefined;
+if (flashMessage) Astro.session?.delete("saveNotice");
+const initial = loggedOut ? t("Anda berhasil keluar.") : flashMessage ? t(flashMessage) : undefined;
+---
+<div class="save-notice-stack" data-save-notice hidden={!initial}>
+  {initial && (
+    <div class="save-notice notice-glass">
+      <span class="notice-check" aria-hidden="true">✓</span>
+      <p role="status">{initial}</p>
+      <button type="button" aria-label={t("Tutup notifikasi")} class="notice-close">×</button>
+    </div>
+  )}
+</div>
+<template id="saveNoticeTemplate">
+  <div class="save-notice notice-glass">
+    <span class="notice-check" aria-hidden="true">✓</span>
+    <p role="status"></p>
+    <button type="button" aria-label={t("Tutup notifikasi")} class="notice-close">×</button>
+  </div>
+</template>
+
+<style>
+  .save-notice-stack {
+    position: fixed;
+    z-index: 80;
+    inset-block-start: calc(0.875rem + env(safe-area-inset-top, 0px));
+    inset-inline: 0;
+    inset-block-end: auto;
+    margin-block: 0;
+    margin-inline: auto;
+    display: grid;
+    gap: 0.4375rem;
+    width: min(28.125rem, calc(100% - 1.5rem));
+    padding: 0;
+    border: 0;
+    background: transparent;
+    overflow: visible;
+    pointer-events: none;
+  }
+  .save-notice {
+    display: grid;
+    grid-template-columns: 1.875rem minmax(0, 1fr) 2.75rem;
+    align-items: center;
+    gap: 0.625rem;
+    pointer-events: auto;
+    padding: 0.375rem 0.375rem 0.375rem 0.75rem;
+    border-radius: 1.4375rem;
+  }
+
+  .save-notice p { font-size: 0.875rem; font-weight: 700; line-height: 1.45; overflow-wrap: anywhere; }
+  .notice-check {
+    display: grid;
+    place-items: center;
+    width: 1.875rem;
+    height: 1.875rem;
+    border: 1px solid var(--notice-border);
+    border-radius: 50%;
+    background: var(--notice-detail);
+    font-size: 0.9375rem;
+    font-weight: 800;
+  }
+
+  .save-notice[data-warning] .notice-check { background: var(--notice-warning-background); color: var(--notice-warning-text); }
+
+  .notice-close {
+    display: grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    padding: 0;
+    border: 0;
+    border-radius: 1rem;
+    background: transparent;
+    color: inherit;
+    font-size: 1.5rem;
+    line-height: 1;
+  }
+  .notice-close:hover { background: var(--notice-detail); }
+  .notice-close:focus-visible { outline: 2px solid currentColor; outline-offset: -0.1875rem; }
+
+  @media (max-width: 630px) {
+    :global(body:has(> .admin-layout)) > .save-notice-stack { inset-block-start: calc(var(--admin-mobile-topbar) + 0.375rem + env(safe-area-inset-top, 0px)); }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .save-notice { animation: notice-enter 300ms cubic-bezier(.2, .75, .25, 1) both; }
+    @keyframes notice-enter {
+      from { opacity: 0; translate: 0 -1.125rem; }
+      to { opacity: 1; translate: 0 0; }
+    }
+  }
+</style>
+
+<script>
+  import { noticeKey } from "../lib/save-navigation";
+
+  const stack = document.querySelector<HTMLElement>("[data-save-notice]");
+  const template = document.querySelector<HTMLTemplateElement>("#saveNoticeTemplate");
+  const home = stack?.parentElement;
+  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+  const moveAnimations = new WeakMap<HTMLElement, Animation>();
+
+  function reposition(change: () => void) {
+    if (!stack || reducedMotion.matches) {
+      change();
+      return;
+    }
+    const positions = Array.from(stack.children, (child) => {
+      const notice = child as HTMLElement;
+      return [notice, notice.getBoundingClientRect().top] as const;
+    });
+    change();
+    for (const [notice, top] of positions) {
+      if (!notice.isConnected) continue;
+      moveAnimations.get(notice)?.cancel();
+      const shift = top - notice.getBoundingClientRect().top;
+      if (Math.abs(shift) < 1) continue;
+      moveAnimations.set(notice, notice.animate([
+        { transform: `translateY(${shift}px)` }, { transform: "translateY(0)" },
+      ], { duration: 280, easing: "cubic-bezier(.2, .75, .25, 1)" }));
+    }
+  }
+
+  function resetStack() {
+    if (!stack) return;
+    stack.replaceChildren();
+    if (stack.matches(":popover-open")) stack.hidePopover();
+    stack.removeAttribute("popover");
+    stack.hidden = true;
+    if (home && stack.parentElement !== home) home.append(stack);
+  }
+
+  function activate(notice: HTMLElement, duration = 4_000) {
+    let timeout = 0;
+    let closing = false;
+    const dismiss = async () => {
+      clearTimeout(timeout);
+      if (!notice.isConnected || closing) return;
+      closing = true;
+      if (!reducedMotion.matches) {
+        await notice.animate([{ opacity: 1, translate: "0 0" }, { opacity: 0, translate: "0 -9px" }],
+          { duration: 180, easing: "ease-in", fill: "forwards" }).finished.catch(() => {});
+      }
+      if (!notice.isConnected) return;
+      reposition(() => notice.remove());
+      if (stack && !stack.firstElementChild) resetStack();
+    };
+    const schedule = () => {
+      clearTimeout(timeout);
+      if (!closing && !notice.matches(":focus-within") &&
+          !(matchMedia("(hover: hover)").matches && notice.matches(":hover"))) {
+        timeout = window.setTimeout(dismiss, duration);
+      }
+    };
+
+    notice.querySelector("button")?.addEventListener("click", dismiss);
+    notice.addEventListener("pointerenter", () => clearTimeout(timeout));
+    notice.addEventListener("pointerleave", schedule);
+    notice.addEventListener("focusin", () => clearTimeout(timeout));
+    notice.addEventListener("focusout", () => requestAnimationFrame(schedule));
+    schedule();
+    return schedule;
+  }
+
+  const timers = new WeakMap<Element, () => void>();
+
+  function show(text: string, warning = false, kind?: string) {
+    const notice = template?.content.firstElementChild?.cloneNode(true) as HTMLElement | undefined;
+    if (!stack || !notice) return;
+    const dialog = Array.from(document.querySelectorAll<HTMLDialogElement>("dialog[open]")).at(-1);
+    if (dialog && stack.parentElement !== dialog) {
+      resetStack();
+      dialog.append(stack);
+      dialog.addEventListener("close", () => {
+        if (!dialog.open && stack.parentElement === dialog) resetStack();
+      }, { once: true });
+      if (typeof stack.showPopover === "function") stack.setAttribute("popover", "manual");
+    } else if (!dialog && stack.parentElement !== home) {
+      resetStack();
+    }
+
+    const duplicate = kind !== "stock" && Array.from(stack.children).find((item) => item.querySelector("p")?.textContent === text);
+    if (duplicate) {
+      timers.get(duplicate)?.();
+      return;
+    }
+    notice.toggleAttribute("data-warning", warning);
+    if (warning || kind === "order") notice.querySelector(".notice-check")!.textContent = "!";
+    notice.querySelector("p")!.textContent = text;
+    reposition(() => {
+      stack.prepend(notice);
+      while (stack.childElementCount > 2) stack.lastElementChild?.remove();
+      stack.hidden = false;
+      if (stack.hasAttribute("popover") && !stack.matches(":popover-open")) stack.showPopover();
+    });
+    timers.set(notice, activate(notice, warning || kind === "order" ? 6_000 : 4_000));
+  }
+
+  const initial = stack?.firstElementChild;
+  if (initial instanceof HTMLElement) timers.set(initial, activate(initial));
+  window.addEventListener("pageshow", (event) => { if (event.persisted) resetStack(); });
+  window.addEventListener(noticeKey, (event) => {
+    if (event instanceof CustomEvent && typeof event.detail?.message === "string") {
+      show(event.detail.message, event.detail.warning, event.detail.kind);
+    }
+  });
+</script>

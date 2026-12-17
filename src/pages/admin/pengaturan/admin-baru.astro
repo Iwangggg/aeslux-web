@@ -1,0 +1,49 @@
+---
+import PasswordField from "../../../components/PasswordField.astro";
+import AdminLayout from "../../../layouts/AdminLayout.astro";
+import { addAdmin, adminUsernamePattern, canAddAdmin, maxAdminPasswordLength, minAdminPasswordLength } from "../../../lib/admin-auth";
+import { saveNoticeFor } from "../../../lib/save-navigation";
+import { adminTranslator } from "../../../lib/admin-language";
+const t = adminTranslator(Astro.locals.adminLanguage);
+
+const admin = await Astro.session?.get("admin");
+if (!canAddAdmin(admin)) return Astro.redirect("/admin/pengaturan");
+
+let username = "";
+let email = "";
+let error: string | undefined;
+if (Astro.request.method === "POST") {
+  const form = await Astro.request.formData();
+  username = String(form.get("username") ?? "").trim().slice(0, 40);
+  email = String(form.get("email") ?? "").trim().slice(0, 254);
+  error = await addAdmin(admin, form);
+  if (!error) {
+    const target = "/admin/pengaturan";
+    Astro.session?.set("saveNotice", saveNoticeFor(target, "Admin baru berhasil ditambahkan."));
+    return Astro.redirect(target, 303);
+  }
+  Astro.response.status = 400;
+}
+---
+<AdminLayout title={t("Tambah Admin | Aesluxindo")} activeMenu="pengaturan">
+  <div class="container settings-editor">
+    <a class="text-link" href="/admin/pengaturan">{t("← Pengaturan")}</a>
+    <h1>{t("Tambah admin")}</h1>
+    <p>{t("Admin baru bisa langsung masuk dan mengelola situs dengan akunnya sendiri.")}</p>
+    <form class="form-panel settings-fields" method="post">
+      <label for="username">{t("Username admin baru")}</label>
+      <input id="username" name="username" value={username} required pattern={adminUsernamePattern} minlength="3" maxlength="40" autocomplete="off" autocapitalize="none" />
+      <label for="email">{t("Email admin baru")}</label>
+      <input id="email" name="email" type="email" value={email} required maxlength="254" autocomplete="off" />
+      <label for="newPassword">{t("Kata sandi admin baru")}</label>
+      <PasswordField id="newPassword" name="newPassword" required minlength={minAdminPasswordLength} maxlength={maxAdminPasswordLength} autocomplete="new-password" aria-describedby="password-length" />
+      <small id="password-length">{t("Minimal")} {minAdminPasswordLength} {t("karakter.")}</small>
+      <label for="confirmation">{t("Ulangi kata sandi admin baru")}</label>
+      <PasswordField id="confirmation" name="confirmation" required minlength={minAdminPasswordLength} maxlength={maxAdminPasswordLength} autocomplete="new-password" />
+      <label for="currentPassword">{t("Kata sandi akun yang sedang digunakan")}</label>
+      <PasswordField id="currentPassword" name="currentPassword" required maxlength={maxAdminPasswordLength} autocomplete="current-password" />
+      {error && <p class="form-error" role="alert">{t(error)}</p>}
+      <div class="settings-actions"><button class="btn btn-primary" type="submit">{t("Tambah Admin")}</button></div>
+    </form>
+  </div>
+</AdminLayout>

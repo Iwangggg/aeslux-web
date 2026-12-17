@@ -1,0 +1,48 @@
+---
+import AdminLayout from "../../../layouts/AdminLayout.astro";
+import { featuredProductChoices, featuredProductSlots, ProductError, setFeaturedProducts } from "../../../lib/products";
+import { saveNoticeFor } from "../../../lib/save-navigation";
+import { adminTranslator } from "../../../lib/admin-language";
+
+const t = adminTranslator(Astro.locals.adminLanguage);
+const destination = "/admin/pengaturan";
+const choices = featuredProductChoices();
+let selected = featuredProductSlots.map((slot) => choices.find((product) => product.slot === slot)?.id ?? "");
+let error: string | undefined;
+
+if (Astro.request.method === "POST") {
+  const form = await Astro.request.formData();
+  selected = featuredProductSlots.map((slot) => String(form.get(`slot-${slot}`) ?? ""));
+  try {
+    setFeaturedProducts(selected);
+    Astro.session?.set("saveNotice", saveNoticeFor(destination, "Barang pilihan berhasil diperbarui."));
+    return Astro.redirect(destination, 303);
+  } catch (failure) {
+    if (!(failure instanceof ProductError)) throw failure;
+    Astro.response.status = failure.status;
+    error = failure.message;
+  }
+}
+---
+<AdminLayout title={t("Barang pilihan beranda")} activeMenu="pengaturan">
+  <div class="container settings-editor">
+    <a class="text-link" href={destination}>{t("← Pengaturan")}</a>
+    <h1>{t("Barang pilihan beranda")}</h1>
+    <p>{t("Barang yang disematkan tampil lebih dulu. Beranda melengkapi hingga enam barang dengan tambahan terbaru.")}</p>
+    {choices.length ? (
+      <form class="form-panel settings-fields" method="post">
+        {error && <p class="form-error" role="alert">{t(error)}</p>}
+        {featuredProductSlots.map((slot, index) => (
+          <>
+            <label for={`slot-${slot}`}>{t("Posisi {count}", { count: slot })}</label>
+            <select id={`slot-${slot}`} name={`slot-${slot}`}>
+              <option value="">{t("Kosong")}</option>
+              {choices.map(({ id, name }) => <option value={id} selected={selected[index] === id}>{name} · {id}</option>)}
+            </select>
+          </>
+        ))}
+        <div class="settings-actions"><button class="btn btn-primary" type="submit">{t("Simpan Perubahan")}</button></div>
+      </form>
+    ) : <p>{t("Belum ada barang di katalog.")}</p>}
+  </div>
+</AdminLayout>
