@@ -110,10 +110,10 @@ async function getImage(form: FormData) {
   if (!url) return { url: "", bytes: null, mime: null };
   try {
     const parsed = new URL(url);
-    if (!["http:", "https:"].includes(parsed.protocol) || parsed.username || parsed.password || url.length > 2000) throw new Error();
+    if (parsed.protocol !== "https:" || parsed.username || parsed.password || url.length > 2000) throw new Error();
     return { url: parsed.href, bytes: null, mime: null };
   } catch {
-    throw new ProductError("Tautan foto harus berupa URL HTTP atau HTTPS yang valid.");
+    throw new ProductError("Tautan foto harus berupa URL HTTPS yang valid.");
   }
 }
 

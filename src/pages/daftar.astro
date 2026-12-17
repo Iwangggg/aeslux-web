@@ -3,6 +3,7 @@ import PasswordField from "../components/PasswordField.astro";
 import AdminAccess from "../components/AdminAccess.astro";
 import { adminHome } from "../lib/save-navigation";
 import { adminUsernamePattern, canRegisterAdmin, maxAdminPasswordLength, minAdminPasswordLength, registerAdmin } from "../lib/admin-auth";
+import { checkRateLimit } from "../lib/rate-limit";
 import { adminTranslator } from "../lib/admin-language";
 const t = adminTranslator(Astro.locals.adminLanguage);
 
@@ -16,6 +17,10 @@ let email = "";
 if (Astro.request.method === "POST") {
   if (!open) {
     Astro.response.status = 403;
+  } else if (!checkRateLimit(`register:${Astro.clientAddress}`, 5, 15 * 60_000)) {
+    Astro.response.status = 429;
+    Astro.response.headers.set("Retry-After", "900");
+    error = "Terlalu banyak percobaan pendaftaran. Coba lagi dalam 15 menit.";
   } else {
     const form = await Astro.request.formData();
     username = String(form.get("username") ?? "").trim().slice(0, 41);

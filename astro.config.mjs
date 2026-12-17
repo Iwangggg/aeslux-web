@@ -22,7 +22,9 @@ export default defineConfig({
   session: {
     driver: { entrypoint: projectFile("./src/lib/mariadb-session.ts") },
     ttl: adminSessionTtlSeconds,
-    cookie: { secure: site?.protocol === "https:" },
+    cookie: {
+      secure: site ? site.protocol === "https:" : process.env.NODE_ENV === "production",
+    },
   },
   devToolbar: { enabled: false },
 });

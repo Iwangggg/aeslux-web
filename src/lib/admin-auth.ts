@@ -2,7 +2,7 @@ import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import { database } from "#aeslux-database";
 
 const registrationCode = process.env.AESLUX_ADMIN_INVITE?.trim();
-export const demoAdmin = import.meta.env.DEV && !process.env.AESLUX_ADMIN_PASSWORD && !registrationCode;
+export const demoAdmin = false;
 export const minAdminPasswordLength = 12;
 export const maxAdminPasswordLength = 240;
 export const adminUsernamePattern = "[A-Za-z0-9._\\-]{3,40}";

@@ -29,5 +29,16 @@ export const onRequest = defineMiddleware(async ({ request, url, session, cookie
     response.headers.set("Cache-Control", "private, no-store");
   }
   if (privatePage) response.headers.set("X-Robots-Tag", "noindex, nofollow");
+  if (!response.headers.has("X-Content-Type-Options")) {
+    response.headers.set("X-Content-Type-Options", "nosniff");
+  }
+  response.headers.set("X-Frame-Options", "DENY");
+  response.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+  if (!response.headers.has("Content-Security-Policy")) {
+    response.headers.set("Content-Security-Policy", "frame-ancestors 'none'");
+  }
+  if (url.protocol === "https:") {
+    response.headers.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+  }
   return response;
 });
