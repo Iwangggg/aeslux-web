@@ -4,16 +4,19 @@ import { replaceHeroPhoto } from "./hero-photo";
 import { maxPhotoBytes } from "./photo-limits";
 import { imageMime } from "./products";
 
+type FieldOption = { value: string; label: string };
+
 function field<K extends string>(
   key: K,
   label: string,
   initial: string,
   note: string,
-  type: "text" | "textarea" | "url" | "email" = "text",
+  type: "text" | "textarea" | "url" | "email" | "select" = "text",
   limit = type === "textarea" ? 600 : type === "url" ? 1200 : 95,
   required = type !== "url",
+  options?: readonly FieldOption[],
 ) {
-  return { key, label, initial, note, type, limit, required };
+  return { key, label, initial, note, type, limit, required, options };
 }
 
 export const storePages = {
@@ -67,10 +70,50 @@ export const storePages = {
       { id: "pencarian", title: "Pencarian dan filter", fields: [
         field("searchLabel", "Judul kolom pencarian", "Cari suku cadang", "Tulisan tepat di atas kotak pencarian."),
         field("searchPlaceholder", "Contoh kata pencarian", "Contoh: filter atau MRK-014", "Petunjuk yang terlihat selama kotak pencarian masih kosong."),
-        field("filterAll", "Label filter semua barang", "Semua", "Tombol filter pertama untuk melihat semua jenis barang.", "text", 20),
-        field("filterMotor", "Label filter motor", "Motor", "Teks tombol yang menampilkan barang kategori motor.", "text", 20),
-        field("filterMobil", "Label filter mobil", "Mobil", "Teks tombol yang menampilkan barang kategori mobil.", "text", 20),
-        field("filterUniversal", "Label filter universal", "Universal", "Teks tombol yang menampilkan barang kategori universal.", "text", 20),
+        field("filterLabel", "Judul dropdown kategori", "Kategori", "Tulisan tepat di atas dropdown filter kategori di Katalog.", "text", 40),
+        field("filterAll", "Label pilihan semua kategori", "Semua", "Pilihan pertama pada dropdown filter untuk menampilkan semua barang.", "text", 30),
+        field(
+          "categorySort",
+          "Urutan daftar kategori",
+          "asc",
+          "Atur urutan kategori dari database yang tampil di dropdown Katalog.",
+          "select",
+          32,
+          true,
+          [
+            { value: "asc", label: "Abjad A–Z (ASC)" },
+            { value: "desc", label: "Abjad Z–A (DESC)" },
+            { value: "most_products", label: "Barang terbanyak dulu" },
+            { value: "newest", label: "Kategori terbaru dulu" },
+            { value: "oldest", label: "Kategori terlama dulu" },
+          ],
+        ),
+        field(
+          "hideEmptyCategories",
+          "Kategori tanpa barang",
+          "show",
+          "Pilih apakah kategori dari database yang belum memiliki barang tetap tampil di dropdown Katalog.",
+          "select",
+          16,
+          true,
+          [
+            { value: "show", label: "Tetap tampilkan semua kategori" },
+            { value: "hide", label: "Sembunyikan kategori kosong" },
+          ],
+        ),
+        field(
+          "showCategoryCount",
+          "Tampilkan jumlah barang di dropdown",
+          "hide",
+          "Menampilkan jumlah barang di samping nama kategori pada dropdown (mis. BILED (3)).",
+          "select",
+          16,
+          true,
+          [
+            { value: "hide", label: "Jangan tampilkan jumlah" },
+            { value: "show", label: "Tampilkan jumlah barang" },
+          ],
+        ),
         field("searchEmpty", "Pesan hasil kosong", "Tidak ditemukan komponen yang sesuai dengan pencarian Anda.", "Pesan yang tampil jika pencarian atau filter tidak menemukan barang.", "textarea"),
       ] },
       { id: "pemesanan", title: "Detail barang dan cara pesan", fields: [
@@ -206,10 +249,11 @@ export async function storeContent<Page extends StorePage>(page: Page): Promise<
   const legacy = page === "beranda" ? await parseSetting("landingContent") : {};
   const entries = (await Promise.all(storePages[page].groups.map(async (group) => {
     const saved = await parseSetting(`storeContent:${page}:${group.id}`);
-    return group.fields.map(({ key, initial, type }) => {
+    return group.fields.map(({ key, initial, type, options }) => {
       const stored = saved[key] ?? legacy[key];
-      const value = typeof stored === "string" ? stored : initial;
-      return [key, type === "url" || type === "email" || key === "legalName" ? value : value.replace(/\baeslux(?:indoo?)?\b/gi, "Aesluxindo")];
+      const rawValue = typeof stored === "string" ? stored : initial;
+      const value = type === "select" && options && !options.some((opt) => opt.value === rawValue) ? initial : rawValue;
+      return [key, type === "url" || type === "email" || type === "select" || key === "legalName" ? value : value.replace(/\baeslux(?:indoo?)?\b/gi, "Aesluxindo")];
     });
   }))).flat();
   return Object.fromEntries(entries);
@@ -220,10 +264,13 @@ export async function saveStoreContent(page: StorePage, group: StoreGroup, form:
     key, String(form.get(key) ?? "").trim().slice(0, limit + 1),
   ]));
 
-  for (const { key, label, required, limit, type } of group.fields) {
+  for (const { key, label, required, limit, type, options } of group.fields) {
     const value = content[key];
     if ((required && !value) || value.length > limit) {
       return { content, error: t("Periksa kolom {field}. Panjang maksimal {count} karakter.", { field: t(label).toLowerCase(), count: limit }) };
+    }
+    if (type === "select" && options && !options.some((opt) => opt.value === value)) {
+      return { content, error: t("Pilihan untuk {field} tidak valid.", { field: t(label).toLowerCase() }) };
     }
     if (type === "email" && value && !/^[a-z\d.!#$%&'*+/=^_`{|}~-]+@[a-z\d-]+(?:\.[a-z\d-]+)+$/i.test(value)) {
       return { content, error: t("Masukkan alamat email layanan pelanggan yang valid.") };

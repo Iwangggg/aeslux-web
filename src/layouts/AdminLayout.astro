@@ -20,7 +20,7 @@ import { adminHome } from "../lib/save-navigation";
 
 interface Props {
   title?: string;
-  activeMenu?: "barang" | "pesanan" | "stok" | "tambah" | "ulasan" | "pengaturan" | "none";
+  activeMenu?: "barang" | "kategori" | "pesanan" | "stok" | "tambah" | "ulasan" | "pengaturan" | "none";
 }
 const { title = "Admin — Aesluxindo", activeMenu = "none" } = Astro.props;
 const admin = await Astro.session?.get("admin");
@@ -36,6 +36,7 @@ const username = profile?.username ?? (admin && typeof admin === "object" && "us
 const welcome = Boolean(Astro.locals.adminWelcome);
 const nav = [
   { menu: "barang", href: adminHome, label: "Daftar Barang" },
+  { menu: "kategori", href: "/admin/kategori", label: "Kategori" },
   { menu: "pesanan", href: "/admin/pesanan", label: "Pesanan" },
   { menu: "stok", href: "/admin/stok", label: "Pemantauan Stok" },
   { menu: "tambah", href: "/admin/tambah", label: "Tambah Barang" },

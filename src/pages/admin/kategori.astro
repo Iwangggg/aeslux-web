@@ -1,0 +1,377 @@
+---
+import AdminLayout from "../../layouts/AdminLayout.astro";
+import { adminTranslator } from "../../lib/admin-language";
+import { listCategories } from "../../lib/categories";
+
+const t = adminTranslator(Astro.locals.adminLanguage);
+const initialCategories = await listCategories();
+---
+
+<AdminLayout title={t("Kelola Kategori — Admin Aesluxindo")} activeMenu="kategori">
+  <div class="container kategori-page">
+    <div class="page-head">
+      <div>
+        <h1>{t("Kategori Barang")}</h1>
+        <p class="page-subtitle">{t("Tambah, ubah, atau hapus kategori yang dipakai di form barang dan filter katalog.")}</p>
+      </div>
+      <span id="categoryCount" class="count-label" aria-live="polite">{initialCategories.length} {t("kategori")}</span>
+    </div>
+
+    <form id="addCategoryForm" class="form-panel add-category-form">
+      <label class="add-category-field">
+        <span>{t("Tambah Kategori Baru")}</span>
+        <div class="add-category-row">
+          <input
+            id="newCategoryInput"
+            name="name"
+            type="text"
+            maxlength="120"
+            placeholder={t("Contoh: Motor / Pengereman, Oli & Pelumas, Aksesoris Mobil")}
+            required
+          />
+          <button type="submit" class="btn btn-primary">{t("+ Tambah Kategori")}</button>
+        </div>
+      </label>
+      <p id="categoryError" class="form-error" role="alert" hidden></p>
+    </form>
+
+    <div id="categoryTableWrap" class="table-area" hidden={initialCategories.length === 0}>
+      <table class="category-table" role="table" aria-label={t("Daftar kategori")}>
+        <thead class="table-head" role="rowgroup">
+          <tr role="row">
+            <th scope="col" role="columnheader">{t("Nama Kategori")}</th>
+            <th scope="col" role="columnheader">{t("Jumlah Barang")}</th>
+            <th scope="col" role="columnheader">{t("Tindakan")}</th>
+          </tr>
+        </thead>
+        <tbody id="categoryList" role="rowgroup"></tbody>
+      </table>
+    </div>
+
+    <div id="emptyCategories" class="empty-state" hidden={initialCategories.length > 0}>
+      <p>{t("Belum ada kategori. Tambahkan kategori pertama di atas.")}</p>
+    </div>
+  </div>
+</AdminLayout>
+
+<script id="initialCategoriesData" type="application/json" set:html={JSON.stringify(initialCategories)}></script>
+
+<style>
+  .kategori-page { max-width: 920px; }
+  .page-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 0.75rem;
+    margin-bottom: 1.25rem;
+  }
+  .page-subtitle {
+    margin-top: 0.35rem;
+    color: var(--green-soft);
+    font-size: 0.9375rem;
+  }
+  .count-label, .empty-state {
+    color: var(--green-soft);
+    font-size: 0.875rem;
+  }
+  .empty-state { padding: 1.75rem 0; }
+
+  .add-category-form {
+    padding: clamp(1rem, 3vw, 1.5rem);
+    margin-bottom: 1.25rem;
+  }
+  .add-category-field { display: block; }
+  .add-category-field span {
+    display: block;
+    font-size: 0.875rem;
+    font-weight: 700;
+    margin-bottom: 0.5rem;
+    color: var(--green);
+  }
+  .add-category-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.625rem;
+    align-items: stretch;
+  }
+  .add-category-row input {
+    flex: 1 1 16rem;
+  }
+  .add-category-row .btn {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+  .form-error { margin-top: 0.75rem; }
+
+  .table-area { container-type: inline-size; }
+  .category-table {
+    width: 100%;
+    border-spacing: 0;
+    border: 1px solid var(--green-border);
+    border-radius: 1.125rem;
+    background: var(--admin-surface);
+  }
+  .table-head { background: var(--mint); color: var(--green); }
+  .table-head th {
+    padding: 0.75rem 0.875rem;
+    text-align: left;
+    font-size: 0.875rem;
+  }
+  .table-head th:first-child { border-start-start-radius: 1.0625rem; }
+  .table-head th:last-child { border-start-end-radius: 1.0625rem; }
+
+  .category-table :global(.cat-row > *) {
+    padding: 0.75rem 0.875rem;
+    border-block-start: 1px solid var(--green-border);
+    vertical-align: middle;
+  }
+  .category-table :global(.cat-name) {
+    font-weight: 700;
+    color: var(--green);
+    word-break: break-word;
+  }
+  .category-table :global(.cat-count) {
+    color: var(--green-soft);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .category-table :global(.cat-edit-form) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+  }
+  .category-table :global(.cat-edit-input) {
+    flex: 1 1 12rem;
+    min-height: 2.5rem;
+  }
+  .category-table :global(.cat-actions) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4375rem;
+  }
+  .category-table :global(.cat-actions .btn) {
+    min-height: 2.5rem;
+    padding: 0.4rem 0.75rem;
+    font-size: 0.875rem;
+    border-radius: 0.5625rem;
+    white-space: nowrap;
+  }
+  .category-table :global(.del-btn) {
+    color: var(--admin-critical);
+    border-color: var(--admin-critical-border);
+    background: var(--admin-critical-background);
+  }
+  .category-table :global(.del-btn:hover) { text-decoration: underline; }
+  .category-table :global(.cat-label) { display: none; }
+
+  @container (max-width: 560px) {
+    .category-table { display: block; border: 0; background: transparent; }
+    .table-head { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .category-table tbody { display: grid; gap: 0.75rem; }
+    .category-table :global(.cat-row) {
+      display: grid;
+      gap: 0.625rem;
+      padding: 0.875rem;
+      border: 1px solid var(--green-border);
+      border-radius: 1rem;
+      background: var(--admin-surface);
+    }
+    .category-table :global(.cat-row > *) { display: block; border: 0; padding: 0; }
+    .category-table :global(.cat-label) {
+      display: block;
+      color: var(--green-soft);
+      font-size: 0.75rem;
+      font-weight: 650;
+      margin-bottom: 0.15rem;
+    }
+    .category-table :global(.cat-actions) {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+</style>
+
+<script>
+  import { browserAdminTranslator } from "../../lib/browser-language";
+  import { showSaveNotice } from "../../lib/save-navigation";
+
+  type Category = { id: number; name: string; productCount: number };
+  const t = browserAdminTranslator();
+
+  const initialEl = document.getElementById("initialCategoriesData");
+  let categories: Category[] = [];
+  try {
+    categories = JSON.parse(initialEl?.textContent || "[]");
+  } catch {
+    categories = [];
+  }
+
+  let editingId: number | null = null;
+
+  const form = document.querySelector<HTMLFormElement>("#addCategoryForm");
+  const newInput = document.querySelector<HTMLInputElement>("#newCategoryInput");
+  const errorEl = document.getElementById("categoryError");
+  const countEl = document.getElementById("categoryCount");
+  const tableWrap = document.getElementById("categoryTableWrap");
+  const listEl = document.getElementById("categoryList");
+  const emptyEl = document.getElementById("emptyCategories");
+
+  const entities: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;" };
+  const esc = (value: string) => value.replace(/[&<>"']/g, (ch) => entities[ch]);
+
+  function showError(message: string) {
+    if (!errorEl) return;
+    errorEl.textContent = message;
+    errorEl.hidden = false;
+  }
+
+  function clearError() {
+    if (!errorEl) return;
+    errorEl.hidden = true;
+    errorEl.textContent = "";
+  }
+
+  async function postCategory(payload: Record<string, unknown>) {
+    const response = await fetch("/api/admin/categories", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || "Perubahan kategori belum tersimpan.");
+    return data;
+  }
+
+  function sortCategories() {
+    categories.sort((a, b) => a.name.localeCompare(b.name, "id", { sensitivity: "base" }));
+  }
+
+  function render() {
+    sortCategories();
+    if (countEl) countEl.textContent = `${categories.length} ${t("kategori")}`;
+    if (tableWrap) tableWrap.hidden = categories.length === 0;
+    if (emptyEl) emptyEl.hidden = categories.length > 0;
+    if (!listEl) return;
+
+    listEl.innerHTML = categories
+      .map((cat) => {
+        const isEditing = editingId === cat.id;
+        return `
+          <tr class="cat-row" role="row" data-id="${cat.id}">
+            <th scope="row" role="rowheader" class="cat-name">
+              <span class="cat-label" aria-hidden="true">${t("Nama Kategori")}</span>
+              ${
+                isEditing
+                  ? `<form class="cat-edit-form" data-edit-form="${cat.id}">
+                      <input type="text" class="cat-edit-input" name="name" maxlength="120" value="${esc(cat.name)}" required aria-label="${esc(t("Nama kategori baru"))}" />
+                      <button type="submit" class="btn btn-primary">${t("Simpan")}</button>
+                      <button type="button" class="btn btn-outline" data-cancel-edit>${t("Batal")}</button>
+                    </form>`
+                  : esc(cat.name)
+              }
+            </th>
+            <td class="cat-count" role="cell">
+              <span class="cat-label" aria-hidden="true">${t("Jumlah Barang")}</span>
+              ${cat.productCount} ${t("barang")}
+            </td>
+            <td role="cell">
+              <div class="cat-actions">
+                <button type="button" class="btn btn-outline" data-edit="${cat.id}" ${isEditing ? "disabled" : ""}>${t("Edit")}</button>
+                <button type="button" class="btn del-btn" data-delete="${cat.id}">${t("Hapus")}</button>
+              </div>
+            </td>
+          </tr>
+        `;
+      })
+      .join("");
+
+    listEl.querySelectorAll<HTMLButtonElement>("[data-edit]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        clearError();
+        editingId = Number(btn.dataset.edit);
+        render();
+        const input = listEl.querySelector<HTMLInputElement>(".cat-edit-input");
+        input?.focus();
+        input?.select();
+      });
+    });
+
+    listEl.querySelectorAll<HTMLButtonElement>("[data-cancel-edit]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        editingId = null;
+        render();
+      });
+    });
+
+    listEl.querySelectorAll<HTMLFormElement>("[data-edit-form]").forEach((editForm) => {
+      editForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        clearError();
+        const id = Number(editForm.dataset.editForm);
+        const input = editForm.querySelector<HTMLInputElement>("input[name=name]");
+        const submitBtn = editForm.querySelector<HTMLButtonElement>("button[type=submit]");
+        const name = (input?.value ?? "").trim();
+        if (!name) return;
+        if (submitBtn) submitBtn.disabled = true;
+        try {
+          const { category } = await postCategory({ action: "edit", id, name });
+          categories = categories.map((item) => (item.id === id ? category : item));
+          editingId = null;
+          render();
+          showSaveNotice(t("Kategori berhasil diperbarui."));
+        } catch (err) {
+          showError(err instanceof Error ? err.message : "Gagal memperbarui kategori.");
+          if (submitBtn) submitBtn.disabled = false;
+        }
+      });
+    });
+
+    listEl.querySelectorAll<HTMLButtonElement>("[data-delete]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        clearError();
+        const id = Number(btn.dataset.delete);
+        const target = categories.find((item) => item.id === id);
+        if (!target) return;
+        const warn = target.productCount > 0
+          ? `Hapus kategori "${target.name}"? Saat ini ada ${target.productCount} barang yang menggunakan kategori ini.`
+          : `Hapus kategori "${target.name}"?`;
+        if (!confirm(warn)) return;
+        btn.disabled = true;
+        try {
+          await postCategory({ action: "delete", id });
+          categories = categories.filter((item) => item.id !== id);
+          if (editingId === id) editingId = null;
+          render();
+          showSaveNotice(t("Kategori berhasil dihapus."));
+        } catch (err) {
+          showError(err instanceof Error ? err.message : "Gagal menghapus kategori.");
+          btn.disabled = false;
+        }
+      });
+    });
+  }
+
+  form?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    clearError();
+    const submitBtn = form.querySelector<HTMLButtonElement>("button[type=submit]");
+    const name = (newInput?.value ?? "").trim();
+    if (!name) return;
+    if (submitBtn) submitBtn.disabled = true;
+    try {
+      const { category } = await postCategory({ action: "create", name });
+      categories.push(category);
+      if (newInput) newInput.value = "";
+      render();
+      showSaveNotice(t("Kategori baru berhasil ditambahkan."));
+    } catch (err) {
+      showError(err instanceof Error ? err.message : "Gagal menambah kategori.");
+    } finally {
+      if (submitBtn) submitBtn.disabled = false;
+    }
+  });
+
+  render();
+</script>

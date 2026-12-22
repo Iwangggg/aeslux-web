@@ -3,9 +3,9 @@
   --surface-soft: #eef4ee;
   --surface-hover: #e2eee4;
   --field-border: #bfcfc3;
-  --critical-text: #9e2530;
-  --critical-background: #fae9eb;
-  --critical-border: #efcdd0;
+  --critical-text: #bb3039;
+  --critical-background: rgba(187, 48, 57, 0.08);
+  --critical-border: #bb3039;
   --nav-glass: #ffffffa6;
   --nav-solid: #f7faf7;
   --nav-filter: blur(1.375rem) saturate(112%);
@@ -30,15 +30,15 @@
   --green-border: #3e3f44;
   --mint: #34363a;
   --glass: #222225;
-  --red: #ff9da5;
+  --red: #bb3039;
   --shadow: 0 1rem 2.1875rem #08080c48, inset 0 1px 0 #ffffff0d;
   --surface: #252528;
   --surface-soft: #2d2d31;
   --surface-hover: #36363b;
   --field-border: #505157;
-  --critical-text: #ffadb6;
-  --critical-background: #412b31;
-  --critical-border: #795056;
+  --critical-text: #bb3039;
+  --critical-background: rgba(187, 48, 57, 0.14);
+  --critical-border: #bb3039;
   --nav-glass: #1e1e228c;
   --nav-filter: blur(1.25rem) saturate(108%) brightness(.64);
   --chip-selected-text: #192b21;
@@ -56,7 +56,7 @@
 
 :root[data-theme="dark"] body { background: var(--paper); }
 :root[data-theme="dark"] :focus-visible { outline-color: var(--green); }
-:root[data-theme="dark"] .brand-name { color: var(--red); }
+:root[data-theme="dark"] .brand-name { color: #bb3039; }
 :root[data-theme="dark"] .brand-mark { border-radius: 50%; background: #e1ebe3; }
 :root[data-theme="dark"] .btn-outline { box-shadow: inset 0 1px 0 #ffffff0e; }
 :root[data-theme="dark"] .btn-green { background: var(--surface-soft); color: var(--green); border-color: var(--field-border); }
@@ -121,7 +121,7 @@
 :root[data-theme="dark"] :is(.form-error, .text-red) { color: var(--critical-text); }
 :root[data-theme="dark"] .skip-link { background: var(--surface); }
 :root[data-theme="dark"] .product-card { background: var(--surface); border-color: var(--green-border); }
-:root[data-theme="dark"] .product-stock { color: var(--critical-text); background: var(--critical-background); }
+:root[data-theme="dark"] .product-stock { color: #fff; background: #bb3039; }
 :root[data-theme="dark"] .detail-card,
 :root[data-theme="dark"] .detail-close { background: var(--surface) !important; border-color: var(--green-border); }
 :root[data-theme="dark"] .site-wrapper .detail-backdrop[open]::backdrop { background: #08080bbd; }
