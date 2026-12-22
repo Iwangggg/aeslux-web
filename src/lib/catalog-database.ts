@@ -48,6 +48,13 @@ export async function createTables(db: CatalogDatabase) {
     CONSTRAINT fk_admin_avatars_account FOREIGN KEY (account_id) REFERENCES admin_accounts(invite_hash) ON DELETE CASCADE
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
 
+  await db.exec(`CREATE TABLE IF NOT EXISTS categories (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(120) NOT NULL,
+    created_at VARCHAR(40) NOT NULL DEFAULT '',
+    UNIQUE KEY uq_categories_name (name)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
+
   await db.exec(`CREATE TABLE IF NOT EXISTS products (
     position BIGINT AUTO_INCREMENT PRIMARY KEY,
     id VARCHAR(128) NOT NULL,
@@ -194,12 +201,23 @@ export async function createTables(db: CatalogDatabase) {
 }
 
 export async function seedCatalog(db: CatalogDatabase) {
-  if (await db.get("SELECT 1 FROM settings WHERE `key` = 'catalog_initialized'")) return;
-  for (const product of [...defaultProducts].reverse()) {
-    await db.exec(
-      "INSERT INTO products (id, name, category, price, stock, description, image_url) VALUES (?, ?, ?, ?, ?, ?, ?)",
-      [product.id, product.name, product.category, product.price, product.stock, product.description, product.image],
-    );
+  if (!(await db.get("SELECT 1 FROM settings WHERE `key` = 'catalog_initialized'"))) {
+    for (const product of [...defaultProducts].reverse()) {
+      await db.exec(
+        "INSERT INTO products (id, name, category, price, stock, description, image_url) VALUES (?, ?, ?, ?, ?, ?, ?)",
+        [product.id, product.name, product.category, product.price, product.stock, product.description, product.image],
+      );
+    }
+    await db.exec("INSERT INTO settings (`key`, value) VALUES ('catalog_initialized', '1')");
   }
-  await db.exec("INSERT INTO settings (`key`, value) VALUES ('catalog_initialized', '1')");
+
+  if (!(await db.get("SELECT 1 FROM settings WHERE `key` = 'categories_initialized'"))) {
+    const now = new Date().toISOString();
+    await db.exec(
+      `INSERT IGNORE INTO categories (name, created_at)
+       SELECT DISTINCT TRIM(category), ? FROM products WHERE TRIM(category) <> ''`,
+      [now],
+    );
+    await db.exec("INSERT INTO settings (`key`, value) VALUES ('categories_initialized', '1')");
+  }
 }

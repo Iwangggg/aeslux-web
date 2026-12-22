@@ -4,8 +4,10 @@ import { saveDestination } from "../../lib/save-navigation";
 import RestockField from "../../components/RestockField.astro";
 import PhotoEditor from "../../components/PhotoEditor.astro";
 import { adminTranslator } from "../../lib/admin-language";
+import { listCategories } from "../../lib/categories";
 const t = adminTranslator(Astro.locals.adminLanguage);
 const returnTo = saveDestination(Astro.request.headers.get("referer"), Astro.url, "/admin/barang");
+const categories = await listCategories();
 ---
 
 <AdminLayout title={t("Detail & Edit Produk — Admin Aesluxindo")} activeMenu="barang">
@@ -71,12 +73,19 @@ const returnTo = saveDestination(Astro.request.headers.get("referer"), Astro.url
 
           <div class="form-row">
             <label>
-              <span>{t("Kategori")}</span>
-              <input id="editCategory" name="category" type="text" required />
+              <span class="label-row">
+                <span>{t("Kategori")}</span>
+                <a href="/admin/kategori" class="field-manage-link">{t("Kelola kategori")}</a>
+              </span>
+              <select id="editCategory" name="category" required>
+                <option value="" disabled>{t("— Pilih kategori —")}</option>
+                {categories.map((cat) => <option value={cat.name}>{cat.name}</option>)}
+              </select>
             </label>
             <label>
               <span>{t("Harga per unit")}</span>
-              <input id="editPrice" name="price" type="text" required />
+              <input id="editPrice" name="price" type="text" inputmode="numeric" autocomplete="off" required />
+              <small id="editPriceScaleHint" class="price-scale-hint" aria-live="polite" hidden></small>
             </label>
           </div>
 
@@ -288,6 +297,7 @@ const returnTo = saveDestination(Astro.request.headers.get("referer"), Astro.url
   }
 
   input,
+  select,
   textarea {
     width: 100%;
     padding: 10px 12px;
@@ -297,8 +307,36 @@ const returnTo = saveDestination(Astro.request.headers.get("referer"), Astro.url
   }
 
   input:focus,
+  select:focus,
   textarea:focus {
     border-color: var(--green);
+  }
+
+  .label-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+    margin-bottom: 6px;
+  }
+
+  .label-row > span {
+    margin-bottom: 0;
+  }
+
+  .field-manage-link {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--green);
+    text-underline-offset: 3px;
+  }
+
+  .price-scale-hint {
+    display: block;
+    margin-top: 6px;
+    font-size: 12.5px;
+    font-weight: 650;
+    color: var(--green-soft);
   }
 
   .form-row {
@@ -324,7 +362,13 @@ const returnTo = saveDestination(Astro.request.headers.get("referer"), Astro.url
   import { loadProducts, saveProduct, type CatalogProduct } from "../../lib/catalog-client";
   import { showSaveNotice } from "../../lib/save-navigation";
   import { maxStock, stockLabels, stockStatus, stockUpdateNotice } from "../../lib/stock";
+  import { attachRupiahInput } from "../../lib/rupiah";
   const t = browserAdminTranslator();
+
+  const syncEditPrice = attachRupiahInput(
+    document.querySelector<HTMLInputElement>("#editPrice"),
+    document.getElementById("editPriceScaleHint"),
+  );
 
   const currentId = new URLSearchParams(window.location.search).get("id") || "";
   let currentProduct: CatalogProduct | undefined;
@@ -384,8 +428,20 @@ const returnTo = saveDestination(Astro.request.headers.get("referer"), Astro.url
       minStock: String(product.minStock), description: product.description, imageUrl: /^https?:/.test(product.image) ? product.image : "" };
     for (const [name, value] of Object.entries(fields)) {
       const field = form?.elements.namedItem(name);
-      if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) field.value = value;
+      if (field instanceof HTMLSelectElement) {
+        const hasOption = Array.from(field.options).some((opt) => opt.value === value);
+        if (value && !hasOption) {
+          const fallback = document.createElement("option");
+          fallback.value = value;
+          fallback.textContent = value;
+          field.append(fallback);
+        }
+        field.value = value;
+      } else if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) {
+        field.value = value;
+      }
     }
+    syncEditPrice();
   }
 
   async function runChange(change: () => Promise<void>) {

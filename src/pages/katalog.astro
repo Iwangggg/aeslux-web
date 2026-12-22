@@ -5,11 +5,18 @@ import { storeContent } from "../lib/landing";
 import Layout from "../layouts/Layout.astro";
 import ProductDetail from "../components/ProductDetail.astro";
 import Pagination from "../components/Pagination.astro";
+import { listCategories } from "../lib/categories";
 
 const canEdit = Boolean(await Astro.session?.get("admin"));
 import { adminTranslator } from "../lib/admin-language";
 const t = adminTranslator(Astro.locals.adminLanguage);
 const catalog = await storeContent("katalog");
+const categories = await listCategories({
+  sort: catalog.categorySort,
+  hideEmpty: catalog.hideEmptyCategories === "hide",
+});
+const showCategoryCount = catalog.showCategoryCount === "show";
+const initialCategory = Astro.url.searchParams.get("kategori")?.trim() ?? "";
 ---
 
 <Layout title={t(catalog.browserTitle)} description={t(catalog.description)} activePage="katalog">
@@ -29,11 +36,16 @@ const catalog = await storeContent("katalog");
           <SearchField id="catalogSearch" name="q" value={Astro.url.searchParams.get("q")?.slice(0, 120)} placeholder={t(catalog.searchPlaceholder)} />
           <ProductSearchNotice id="catalogCorrection" />
         </form>
-        <div class="category-tabs" id="categoryTabs" role="group" aria-label={t("Filter jenis kendaraan")}>
-          <button type="button" class="filter-chip" data-cat="semua" aria-pressed="true">{t(catalog.filterAll)}</button>
-          <button type="button" class="filter-chip" data-cat="motor" aria-pressed="false">{t(catalog.filterMotor)}</button>
-          <button type="button" class="filter-chip" data-cat="mobil" aria-pressed="false">{t(catalog.filterMobil)}</button>
-          <button type="button" class="filter-chip" data-cat="universal" aria-pressed="false">{t(catalog.filterUniversal)}</button>
+        <div class="category-filter">
+          <label for="categoryFilter">{t(catalog.filterLabel)}</label>
+          <select id="categoryFilter" name="kategori" aria-label={t("Filter kategori")}>
+            <option value="semua">{t(catalog.filterAll)}</option>
+            {categories.map((cat) => (
+              <option value={cat.name} selected={initialCategory.toLowerCase() === cat.name.toLowerCase()}>
+                {showCategoryCount ? `${cat.name} (${cat.productCount})` : cat.name}
+              </option>
+            ))}
+          </select>
         </div>
       </div>
     </div>
@@ -81,10 +93,18 @@ const catalog = await storeContent("katalog");
     border-top: 1px solid var(--green-border);
   }
 
-  .category-tabs {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
+  .category-filter {
+    display: grid;
+    width: min(100%, 16.5rem);
+    gap: 0.3125rem;
+  }
+  .category-filter label {
+    color: var(--green);
+    font-weight: 750;
+  }
+  .category-filter select {
+    width: 100%;
+    cursor: pointer;
   }
 
   .search-box { display: grid; width: min(100%, 18.75rem); gap: 0.3125rem; }
@@ -117,7 +137,8 @@ const catalog = await storeContent("katalog");
     }
     .head-split { align-items: center; text-align: center; }
     .head-split p { max-width: 40ch; }
-    .search-box { width: 100%; }
+    .search-box,
+    .category-filter { width: 100%; }
     .catalog-section { padding-block: 1.5rem 3.5rem; }
   }
 </style>
@@ -136,12 +157,12 @@ const catalog = await storeContent("katalog");
   const pagination = createPagination(document.getElementById("catalogPages")!, grid, 12, renderCatalog);
   const empty = document.getElementById("catalogEmpty")!;
   const searchInput = document.querySelector<HTMLInputElement>("#catalogSearch");
-  const tabs = document.querySelectorAll("#categoryTabs button");
+  const categorySelect = document.querySelector<HTMLSelectElement>("#categoryFilter");
   const backdrop = document.querySelector<HTMLDialogElement>("#productDetailBackdrop");
   const closeBtn = document.getElementById("closeDetailCard");
   const editButton = document.querySelector<HTMLAnchorElement>("#detailEditButton");
 
-  let activeCat = "semua";
+  let activeCat = categorySelect?.value || "semua";
   let query = (searchInput?.value ?? "").trim();
   let exactOnly = false;
   const notice = document.getElementById("catalogCorrection");
@@ -173,7 +194,7 @@ const catalog = await storeContent("katalog");
 
   function renderCatalog() {
     const categorized = products.filter((product) =>
-      activeCat === "semua" || product.category.toLowerCase().includes(activeCat));
+      activeCat === "semua" || product.category.trim().toLowerCase() === activeCat.trim().toLowerCase());
     const { items: filtered, corrected } = searchProducts(categorized, query, exactOnly);
     showSearchCorrection(notice, query, corrected, t);
 
@@ -198,13 +219,10 @@ const catalog = await storeContent("katalog");
     });
   }
 
-  tabs.forEach((tab) => {
-    tab.addEventListener("click", () => {
-      tabs.forEach((candidate) => candidate.setAttribute("aria-pressed", String(candidate === tab)));
-      activeCat = tab.getAttribute("data-cat") || "semua";
-      pagination.reset();
-      renderCatalog();
-    });
+  categorySelect?.addEventListener("change", () => {
+    activeCat = categorySelect.value || "semua";
+    pagination.reset();
+    renderCatalog();
   });
 
   function searchCatalog() {

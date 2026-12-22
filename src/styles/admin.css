@@ -8,9 +8,9 @@
   --admin-topbar-color: #f5f9f5;
   --admin-topbar-glass: #f5f9f5b3;
   --admin-popover-glass: #f7faf7d6;
-  --admin-critical: #a52832;
-  --admin-critical-background: #fae9eb;
-  --admin-critical-border: #efcdd0;
+  --admin-critical: #bb3039;
+  --admin-critical-background: rgba(187, 48, 57, 0.08);
+  --admin-critical-border: #bb3039;
   --admin-curtain: #17231f61;
 }
 

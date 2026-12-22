@@ -1,5 +1,6 @@
 import { getSetting, setSetting } from "#aeslux-database";
-import { adminLanguage, type AdminLanguage } from "./admin-language";
+import { type AdminLanguage } from "./admin-language";
+import { isAdminLanguage } from "./languages";
 
 export type ColorTheme = "light" | "dark";
 export type ThemePreference = ColorTheme | "system";
@@ -19,7 +20,8 @@ function preferenceKey(admin: unknown, preference: "language" | "theme") {
 
 export async function preferredAdminLanguage(admin: unknown) {
   const key = preferenceKey(admin, "language");
-  return key ? adminLanguage(await getSetting(key)) : undefined;
+  const saved = key ? await getSetting(key) : undefined;
+  return isAdminLanguage(saved) ? saved : undefined;
 }
 
 export async function saveAdminLanguage(admin: unknown, language: AdminLanguage) {

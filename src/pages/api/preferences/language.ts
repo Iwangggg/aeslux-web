@@ -4,6 +4,10 @@ import { saveAdminLanguage } from "../../../lib/admin-preferences";
 
 const destinations = new Set(["/", "/katalog", "/tentang", "/kontak", "/bantuan", "/login", "/daftar", "/admin/pengaturan"]);
 
+function isAllowedDestination(pathname: string) {
+  return destinations.has(pathname) || pathname === "/admin" || pathname.startsWith("/admin/");
+}
+
 export const POST: APIRoute = async ({ cookies, request, url, session, redirect }) => {
   const form = await request.formData();
   const language = form.get("language");
@@ -18,7 +22,7 @@ export const POST: APIRoute = async ({ cookies, request, url, session, redirect 
   if (destination.startsWith("/") && destination.length < 1024) {
     try {
       const next = new URL(destination, url.origin);
-      if (next.origin === url.origin && destinations.has(next.pathname)) {
+      if (next.origin === url.origin && isAllowedDestination(next.pathname)) {
         target.pathname = next.pathname;
         target.search = next.search;
         if (next.pathname === "/admin/pengaturan") target.hash = "#bahasa";

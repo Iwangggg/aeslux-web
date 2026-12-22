@@ -43,7 +43,12 @@ if (Astro.request.method === "POST") {
 
 const menus = config.groups.map(({ id, title }) => ({ href: `${pageUrl}?bagian=${id}`, title }));
 if (page === "beranda") menus.push({ href: "/admin/pengaturan/barang-pilihan", title: "Pilih barang yang ditampilkan" });
-if (page === "katalog") menus.push({ href: "/admin/barang", title: "Kelola data, harga, dan foto barang" });
+if (page === "katalog") {
+  menus.push(
+    { href: "/admin/kategori", title: "Kelola daftar kategori barang" },
+    { href: "/admin/barang", title: "Kelola data, harga, dan foto barang" },
+  );
+}
 if (page === "kontak") {
   menus.push(
     { href: "/admin/pengaturan/kontak", title: "Kelola alamat, Google Maps, dan tautan penjualan" },
@@ -60,7 +65,7 @@ if (page === "kontak") {
         <p>{t("Perubahan langsung tampil di toko setelah disimpan.")}</p>
         <form class="form-panel settings-fields content-fields" method="post" enctype={supportsPhoto ? "multipart/form-data" : undefined}>
           {error && <p class="form-error" role="alert">{error}</p>}
-          {group.fields.map(({ key, label, note, limit, type, required }) => (
+          {group.fields.map(({ key, label, note, limit, type, required, options }) => (
             <div class="content-field">
               <div class="field-header">
                 <label for={key}>{t(label)}</label>
@@ -71,6 +76,12 @@ if (page === "kontak") {
               </div>
               {type === "textarea" ? (
                 <textarea id={key} name={key} maxlength={limit} required={required} rows="3">{content[key]}</textarea>
+              ) : type === "select" && options ? (
+                <select id={key} name={key} required={required}>
+                  {options.map((opt) => (
+                    <option value={opt.value} selected={content[key] === opt.value}>{t(opt.label)}</option>
+                  ))}
+                </select>
               ) : (
                 <input id={key} name={key} type={type} value={content[key]} maxlength={limit} required={required} />
               )}
@@ -88,6 +99,9 @@ if (page === "kontak") {
           ))}
           <div class="settings-actions">
             <button type="submit" class="btn btn-primary">{t("Simpan Perubahan")}</button>
+            {page === "katalog" && group.id === "pencarian" && (
+              <a class="btn btn-outline" href="/admin/kategori">{t("Kelola kategori")}</a>
+            )}
             <a class="btn btn-outline" href={group.id === "informasi-toko" ? "/bantuan" : config.path}>{t("Lihat halaman toko")}</a>
           </div>
         </form>
@@ -106,7 +120,7 @@ if (page === "kontak") {
 <style>
   .content-fields { display: grid; gap: 17px; min-width: 0; }
   .content-field { display: grid; gap: 5px; min-width: 0; }
-  .content-field :is(input, textarea) { width: 100%; }
+  .content-field :is(input, select, textarea) { width: 100%; }
   .content-field .remove-hero input { width: auto; }
   .current-hero-photo { display: block; width: 100%; max-height: 12rem; object-fit: cover; border-radius: .75rem; margin-top: .5rem; }
   .field-header { display: grid; grid-template-columns: minmax(0, 1fr) 36px; gap: 8px; align-items: center; }
